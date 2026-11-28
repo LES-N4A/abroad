@@ -4,6 +4,15 @@ Abroad is a working classroom marketplace for cross-border shopping in Tunisia. 
 
 The original design and logo are preserved. Everything is rendered by Flask from the templates in `templates/`.
 
+## Quick start (Windows, from the download)
+
+1. Download `abroad-v1.0.0.zip` from the release and use **Extract All** — the launcher cannot run from inside the zip.
+2. Double-click `start-abroad.cmd` (or `abroad.cmd`, which does the same).
+
+The first run sets everything up on its own: it finds Python 3.10+, creates `.venv`, installs `requirements.txt`, downloads `cloudflared.exe` into `instance/`, starts the site on <http://127.0.0.1:5000>, opens it in the browser, and prints the public Cloudflare link for the phone app (also copied to the clipboard). It needs an internet connection once, for the packages and for cloudflared. Later runs skip the setup and start in about a second. If Python is missing, the launcher opens the python.org download page — install it, then run the file again. Without cloudflared the site still works on the computer, but the phone cannot reach it.
+
+Press Enter to close the window; the site keeps running. `stop-abroad.cmd` stops the site and the tunnel.
+
 ## Quick start (development)
 
 Requires Python 3.10+.
@@ -22,7 +31,7 @@ pip install -r requirements.txt
 python app.py
 ```
 
-Open <http://127.0.0.1:5000>. On Windows, `start-abroad.cmd` does the same thing, writes to `instance\flask.log`, and can open a Cloudflare quick tunnel so the site can be shown from another device.
+Open <http://127.0.0.1:5000>. On Windows, `start-abroad.cmd` (or `abroad.cmd`) does the same thing, writes to `instance\flask.log`, and can open a Cloudflare quick tunnel so the site can be shown from another device.
 
 ### Sharing the site with friends
 
@@ -135,6 +144,7 @@ assets/              shared CSS, JS, logo and favicon (Flask static folder)
 tests/               pytest suite
 docs/                production notes, deployment guide and roadmap
 start-abroad.cmd     dev launcher (port 5000) + optional Cloudflare tunnel
+abroad.cmd           shortcut with the same behaviour as start-abroad.cmd
 start-production.cmd production launcher (port 5001) with its own log
 tunnel-abroad.cmd    public Cloudflare link only (starts the app if needed)
 stop-abroad.cmd      stops Flask and the tunnel
