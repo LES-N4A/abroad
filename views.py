@@ -18,7 +18,7 @@ from db import execute, get_db, query, transaction
 from escrow import can_transition, transition
 from matching import eligible_trips
 from money import format_dt, from_millimes, to_millimes
-from otp import code_display, issue as issue_code, refresh_if_expired, verify as verify_code
+from otp import code_display, ensure_delivery_code, issue as issue_code, verify as verify_code
 from refunds import expire_overdue_carts
 from services import (cart_items, cart_totals, notify, record_wallet,
                       seller_ids_for_cart, wallet_balance)
@@ -319,7 +319,7 @@ def buyer_dashboard():
     cart = hydrate(cart_rows[0]) if cart_rows else None
     if cart and cart["status"] == "delivered":
         line_items = cart["line_items"]
-        cart = as_dict(refresh_if_expired(cart))
+        cart = as_dict(ensure_delivery_code(cart))
         cart["line_items"] = line_items
         cart["code"] = code_display(cart)
 
@@ -1469,7 +1469,7 @@ def escrow():
         cart = hydrate(row)
         if cart["status"] == "delivered":
             line_items = cart["line_items"]
-            cart = as_dict(refresh_if_expired(cart))
+            cart = as_dict(ensure_delivery_code(cart))
             cart["line_items"] = line_items
             cart["code"] = code_display(cart)
         carts.append(cart)
@@ -1594,7 +1594,7 @@ def cart_detail(cart_id):
     require_cart_access(cart)
     if cart["status"] == "delivered" and g.user["role"] == "buyer":
         line_items = cart["line_items"]
-        cart = as_dict(refresh_if_expired(cart))
+        cart = as_dict(ensure_delivery_code(cart))
         cart["line_items"] = line_items
         cart["code"] = code_display(cart)
     events = query(
@@ -1816,8 +1816,9 @@ def cart_deliver(cart_id):
     except (ValueError, PermissionError):
         flash("That parcel cannot be marked delivered.", "error")
     else:
-        if not cart["code_issued_at"]:
-            issue_code(cart_id)
+        # A fresh code is issued at delivery so the buyer has a full 24 hours
+        # from the moment the parcel is handed over, not from acceptance.
+        issue_code(cart_id)
         notify(cart["buyer_id"], "Parcel delivered",
                "Inspect your item, then release the escrow with your delivery code.",
                url_for("main.escrow"))

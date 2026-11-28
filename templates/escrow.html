@@ -106,6 +106,20 @@
             {% endif %}
             {% endif %}
 
+            {% if cart.status in ('purchased', 'in_transit') %}
+            <div class="notice" style="margin:10px 0">
+                <i class="fas fa-truck-fast"></i>
+                <div>
+                    {% if cart.status == 'purchased' %}
+                    Receipt verified — your traveler is buying the items.
+                    {% else %}
+                    Your parcel is on the way to {{ cart.delivery_city }}.
+                    {% endif %}
+                    When they mark it delivered, your release code appears here to confirm you received it.
+                </div>
+            </div>
+            {% endif %}
+
             {% if cart.status == 'delivered' and cart.code %}
             <div class="tracking-note" style="background:var(--success-soft);border-color:#c9eddd;margin-bottom:12px">
                 <div>

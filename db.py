@@ -81,6 +81,9 @@ SCHEMA_COLUMNS = {
         ("receipt_note", "TEXT"),
         ("refunded_at", "TEXT"),
         ("cancelled_at", "TEXT"),
+        ("code_issued_at", "TEXT"),
+        ("code_expires_at", "TEXT"),
+        ("code_attempts", "INTEGER NOT NULL DEFAULT 0"),
     ],
     "wallet_transactions": [
         ("reference", "TEXT"),

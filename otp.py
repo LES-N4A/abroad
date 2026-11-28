@@ -66,8 +66,23 @@ def verify(cart, entered):
     return True, "ok"
 
 
-def refresh_if_expired(cart):
-    if cart and cart["code_issued_at"] and is_expired(cart):
-        issue(cart["id"])
-        return query("SELECT * FROM carts WHERE id = ?", (cart["id"],), one=True)
-    return cart
+def ensure_delivery_code(cart):
+    """Guarantee that a delivered cart has a code the buyer can use.
+
+    The code can be missing (a delivery recorded before a code was issued) or
+    expired (issued more than 24 hours ago).  Either way the buyer's page would
+    show no release form at all and the cart could never be released, so issue
+    a fresh code and return the updated row.
+    """
+    if not cart or cart["status"] != "delivered":
+        return cart
+    if cart["code_issued_at"] and not is_expired(cart):
+        return cart
+    issue(cart["id"])
+    refreshed = query("SELECT * FROM carts WHERE id = ?", (cart["id"],), one=True)
+    if isinstance(cart, dict):
+        # Keep the totals and line items the caller already hydrated.
+        for key in ("code_issued_at", "code_expires_at", "code_attempts"):
+            cart[key] = refreshed[key]
+        return cart
+    return refreshed
