@@ -33,7 +33,7 @@ Every button and form is connected to a route that reads or writes SQLite; nothi
 | Dashboards | Real order status, wallet ledger, withdrawals, reviews, analytics, messages and notifications |
 | Extras | Disputes, support tickets, team management, promotions, bulk upload and hashed API tokens |
 
-The original visual design and uploaded logo are preserved. The old static pages remain in `prototype/` for comparison.
+The original visual design and uploaded logo are preserved.
 
 ## Technical design
 
@@ -42,7 +42,7 @@ The original visual design and uploaded logo are preserved. The old static pages
 - **Frontend:** Jinja2 templates, one shared stylesheet and progressive JavaScript for menus, modals, toasts and copy buttons.
 - **Security:** PBKDF2 password hashes, signed session cookies, a CSRF token on every POST, server-side role checks, parameterised SQL and SHA-256 API-token hashes.
 - **Business logic:** separate modules for escrow transitions, trip matching, delivery codes and shared queries.
-- **Tests:** 16 pytest tests cover authentication, admin approval, verified trips, local listings, matching, custom sourcing, escrow receipt verification, automatic refunds, orders, reviews, bulk upload, the API and CSRF; the main journeys were also exercised end-to-end, including failure cases.
+- **Tests:** 23 pytest tests cover authentication, admin approval, verified trips, local listings, matching, custom sourcing, escrow receipt verification, automatic refunds, orders, reviews, bulk upload, the API and CSRF; the main journeys were also exercised end-to-end, including failure cases.
 
 ## Scope
 
@@ -50,4 +50,4 @@ This is a classroom demonstration, not a production payment platform. Escrow is 
 
 ## Demonstration
 
-Register an account and show that it stays pending until the administrator approves it. Sign in as the traveler, add a trip with a flight receipt, then approve it as the administrator. As the buyer, create a custom Shein/Amazon request, have the traveler accept it, pay into escrow and let the traveler upload a receipt; approve that receipt as the administrator. Mark the parcel delivered, release escrow with the code, and show the buyer notification plus the traveler’s earnings. Finally show a local listing, the automatic late-receipt refund, and the 16 passing tests.
+Register an account and show that it stays pending until the administrator approves it. Sign in as the traveler, add a trip with a flight receipt, then approve it as the administrator. As the buyer, create a custom Shein/Amazon request, have the traveler accept it, pay into escrow and let the traveler upload a receipt; approve that receipt as the administrator. Mark the parcel delivered, release escrow with the code, and show the buyer notification plus the traveler’s earnings. Finally show a local listing, the automatic late-receipt refund, and the 23 passing tests.

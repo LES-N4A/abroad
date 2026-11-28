@@ -37,14 +37,16 @@ for dep, desc in core_deps.items():
 # Test 2: Production dependencies (optional but recommended)
 print("\n2️⃣  Checking production dependencies...")
 prod_deps = {
-    "redis": "Caching & sessions",
-    "celery": "Background tasks",
+    "dotenv": "Loading .env",
+    "sentry_sdk": "Error monitoring",
+    "flask_limiter": "Rate limiting",
+    "flask_talisman": "Security headers",
+    "pythonjsonlogger": "JSON logs",
     "sendgrid": "Email service",
     "twilio": "SMS service",
     "stripe": "Payment processing",
     "boto3": "AWS S3 storage",
-    "marshmallow": "Input validation",
-    "sentry_sdk": "Error monitoring",
+    "PIL": "Image processing",
 }
 
 for dep, desc in prod_deps.items():
@@ -61,9 +63,11 @@ new_modules = [
     ("config", "Configuration management"),
     ("health", "Health check endpoints"),
     ("webhooks", "Payment webhooks"),
-    ("tasks", "Background tasks"),
     ("rate_limiting", "Rate limiting"),
-    ("validation", "Input validation schemas"),
+    ("db", "SQLite connection and schema helpers"),
+    ("escrow", "Escrow state machine"),
+    ("matching", "Traveler matching"),
+    ("otp", "Delivery codes"),
 ]
 
 for mod, desc in new_modules:

@@ -191,8 +191,8 @@ Uploads go to `instance/uploads/` and are served from `/uploads/<filename>`.
 
 ## Documentation
 
-The `docs/` folder holds the longer production notes: `QUICKSTART.md`, `DEPLOYMENT.md`, `PRODUCTION_ROADMAP.md`, `IMPLEMENTATION_SUMMARY.md`, `COMPLETE.md` and `README-PRODUCTION.md`. `PROPOSAL.md` in the project root is the one-page coursework proposal.
+The `docs/` folder holds the longer production notes: `QUICKSTART.md`, `DEPLOYMENT.md`, `PRODUCTION_ROADMAP.md` and `README-PRODUCTION.md`. `PROPOSAL.md` in the project root is the one-page coursework proposal.
 
 ## Known limitations
 
-This is a teaching project, not a production marketplace: escrow and wallet top-ups are an internal ledger rather than a payment-provider integration, the email OTP is displayed on the page, flight and purchase receipts are checked manually by the administrator, and uploaded files are stored on the local disk. No real email, SMS, courier or card payment is sent. Payouts are recorded for the administrator to settle outside the app. Both entrypoints currently run on the Werkzeug development server; `wsgi.py` is ready for gunicorn when a real deployment is set up.
+This is a teaching project, not a production marketplace: escrow and wallet top-ups are an internal ledger rather than a payment-provider integration, the email OTP is displayed on the page, flight and purchase receipts are checked manually by the administrator, and uploaded files are stored on the local disk. No real email, SMS, courier or card payment is sent. Payouts are recorded for the administrator to settle outside the app. The Windows launchers run the Werkzeug development server; `deploy/` sets up the same app under gunicorn behind Caddy on a VPS.

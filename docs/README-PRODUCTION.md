@@ -1,196 +1,91 @@
-# Production Abroad Marketplace
+# Abroad — the production entrypoint
 
-A modern, scalable marketplace for cross-border shopping in Tunisia.
+Abroad has two entrypoints that build the **same Flask application**:
 
-## ✨ What's New in Production Version
+| Entrypoint | Command | Port | Settings |
+|---|---|---|---|
+| Development | `python app.py` | 5000 | defaults in `app.py`, debug on |
+| Production | `python app_production.py` or `start-production.cmd` | 5001 | `config.py` + `.env` |
 
-### 🔒 Security
-- ✅ Real email service (SendGrid)
-- ✅ SMS notifications (Twilio)
-- ✅ Payment processing (Stripe)
-- ✅ Rate limiting per endpoint
-- ✅ Security headers (HSTS, CSP, X-Frame-Options)
-- ✅ Input validation schemas
-- ✅ Password strength requirements
-- ✅ Account lockout after failed attempts
-- ✅ HTTPS enforcement
-- ✅ File upload security with virus scanning support
-
-### 💾 Database & Infrastructure
-- ✅ PostgreSQL support with connection pooling
-- ✅ Redis for caching and sessions
-- ✅ Celery for background tasks
-- ✅ Docker & Docker Compose configuration
-- ✅ Nginx reverse proxy with SSL
-- ✅ Health check endpoints
-- ✅ Structured JSON logging
-
-### 📧 Communications
-- ✅ Transactional email templates
-- ✅ SMS delivery codes
-- ✅ Real-time notifications
-- ✅ Webhook handlers for payments
-
-### ☁️ Cloud Storage
-- ✅ AWS S3 integration
-- ✅ Cloudinary alternative
-- ✅ Image processing and optimization
-- ✅ EXIF data stripping
-
-### 📊 Monitoring
-- ✅ Sentry error tracking
-- ✅ Structured logging with rotation
-- ✅ Application metrics
-- ✅ Request/response logging
-
-### 🚀 Deployment
-- ✅ Docker deployment
-- ✅ VPS deployment guide
-- ✅ Cloud platform support (Heroku, AWS, DigitalOcean)
-- ✅ Automated backup scripts
-- ✅ Zero-downtime deployment
-
-## 📋 Quick Start
-
-### Development
-
-```bash
-# Copy environment template
-cp .env.example .env
-
-# Edit .env with your configuration
-nano .env
-
-# Install dependencies
-pip install -r requirements-production.txt
-
-# Run development server
-python app.py
-```
-
-### Production (Docker)
-
-```bash
-# Configure environment
-cp .env.example .env
-nano .env
-
-# Start all services
-docker-compose up -d
-
-# View logs
-docker-compose logs -f
-
-# Check health
-curl http://localhost:5000/health
-```
-
-## 🔧 Configuration
-
-All configuration is done via environment variables in `.env`:
-
-- **SECRET_KEY**: Flask secret (generate with `python -c "import secrets; print(secrets.token_hex(32))"`)
-- **DATABASE_URL**: PostgreSQL connection string
-- **REDIS_URL**: Redis connection string
-- **SENDGRID_API_KEY**: Email service API key
-- **TWILIO_***: SMS service credentials
-- **STRIPE_***: Payment gateway credentials
-- **AWS_***: S3 storage credentials
-
-See `.env.example` for all available options.
-
-## 📚 Documentation
-
-- [Production Roadmap](PRODUCTION_ROADMAP.md) - Comprehensive improvement checklist
-- [Deployment Guide](DEPLOYMENT.md) - Step-by-step deployment instructions
-- [Original Proposal](PROPOSAL.md) - Project requirements
-
-## 🏗️ Architecture
-
-```
-┌─────────────┐
-│   Nginx     │  ← SSL termination, static files, rate limiting
-└──────┬──────┘
-       │
-┌──────▼──────────┐
-│  Flask (Gunicorn)│  ← Main application
-└──────┬──────────┘
-       │
-   ┌───┴────┬────────┬────────┐
-   ▼        ▼        ▼        ▼
-┌────────┐ ┌─────┐ ┌──────┐ ┌───────┐
-│Postgres│ │Redis│ │Celery│ │Storage│
-└────────┘ └─────┘ └──────┘ └───────┘
-```
-
-## 🧪 Testing
-
-```bash
-# Run all tests
-pytest -v
-
-# Run with coverage
-pytest --cov=. --cov-report=html
-
-# Load testing
-locust -f tests/load_test.py
-```
-
-## 🔐 Security Features
-
-- **Authentication**: Password hashing with PBKDF2, session management
-- **Authorization**: Role-based access control (RBAC)
-- **CSRF Protection**: Token-based protection on all POST requests
-- **Rate Limiting**: Per-IP and per-user limits
-- **Input Validation**: Marshmallow schemas for all forms
-- **SQL Injection**: Parameterized queries throughout
-- **XSS Protection**: Automatic HTML escaping in templates
-- **File Upload**: Type validation, size limits, virus scanning support
-- **HTTPS**: Enforced in production with HSTS
-- **Security Headers**: CSP, X-Frame-Options, X-Content-Type-Options
-
-## 📊 Monitoring & Logging
-
-- **Sentry**: Automatic error tracking and alerting
-- **Structured Logs**: JSON format for easy parsing
-- **Health Checks**: `/health`, `/health/ready`, `/health/live`
-- **Metrics**: Request counts, response times, error rates
-
-## 🌐 API
-
-RESTful API with token authentication:
-
-```bash
-# Get API token (from UI)
-curl -H "Authorization: Bearer abr_..." \
-     http://localhost:5000/api/v1/products
-```
-
-See API documentation at `/api/docs` (when enabled).
-
-## 💰 Payment Flow
-
-1. Buyer funds escrow via Stripe
-2. Webhook confirms payment
-3. Traveler purchases items
-4. Admin verifies receipt
-5. Delivery with time-limited code
-6. Buyer releases escrow
-7. Funds distributed to seller + traveler
-
-## 📝 License
-
-Educational project - see LICENSE for details.
-
-## 🤝 Contributing
-
-This is a classroom project that has been enhanced for production readiness.
-
-## 📞 Support
-
-For production deployment support: admin@abroad.tn
+Nothing is duplicated: `views.py`, `auth.py`, `db.py`, `escrow.py`, `matching.py` and the
+templates are shared. `app_production.py` only changes how the app is configured and
+observed.
 
 ---
 
-**Version**: 2.0 (Production Ready)  
-**Last Updated**: 2026-11-17
+## What `app_production.py` adds
+
+- **Configuration from `.env`** — `python-dotenv` loads the file and `config.py` selects
+  `ProductionConfig` when `FLASK_ENV=production`. It refuses to start without `SECRET_KEY`.
+- **Structured JSON logging** — `middleware/logging_config.py` writes rotating
+  `logs/abroad.log` and `logs/abroad-errors.log` and logs one line per request.
+- **Security headers** — `middleware/security.py` installs Flask-Talisman (HSTS, CSP,
+  frame and referrer policies) when the environment is `production`.
+- **Rate limiting** — `rate_limiting.py` applies Flask-Limiter defaults
+  (`100 per hour`, `20 per minute`) and exposes per-route decorators.
+- **Health blueprint** — `health.py` provides `/health`, `/health/ready`, `/health/live`.
+- **Payment webhooks** — `webhooks.py` is registered only when `STRIPE_SECRET_KEY` is set.
+- **CLI commands** — `flask --app app_production set-password <email>` and
+  `create-admin <email>`.
+- **Optional Sentry** — initialised only when `SENTRY_DSN` is present.
+
+Run it locally:
+
+```bash
+.venv/Scripts/python.exe -m pip install -r requirements-production.txt
+copy .env.example .env         # then set SECRET_KEY
+start-production.cmd
+```
+
+- App: <http://127.0.0.1:5001>
+- Health: <http://127.0.0.1:5001/health>
+- Log: `instance/production.log` (the launcher's copy of the output) plus `logs/`
+
+`requirements-production.txt` is optional in the sense that the demo runs on
+`requirements.txt` alone; install it when you want the production entrypoint, which imports
+`sentry-sdk`, `python-dotenv`, `flask-limiter`, `flask-talisman` and `python-json-logger`.
+
+---
+
+## Optional integrations
+
+Each lives in its own module and is disabled until it is configured:
+
+| Module | Service | Switched on by |
+|---|---|---|
+| `services/email_service.py` | SendGrid | `ENABLE_EMAIL_NOTIFICATIONS=1` + `SENDGRID_API_KEY` |
+| `services/sms_service.py` | Twilio | `ENABLE_SMS_NOTIFICATIONS=1` + `TWILIO_*` |
+| `services/payment_service.py` | Stripe | `STRIPE_SECRET_KEY` (also registers the webhook blueprint) |
+| `services/storage_service.py` | S3 or Cloudinary | `USE_S3=1` / `USE_CLOUDINARY=1` + keys |
+
+The default `.env.example` keeps all of them off, so the app boots with no third-party
+account at all. Enable one at a time and test it before moving to the next.
+
+---
+
+## What is not wired
+
+These names exist in `config.py` because the code checks them, but the project does not
+ship the machinery behind them — they are listed here so nobody goes looking for a file
+that is not there:
+
+- **Redis sessions / cache** — `SESSION_TYPE = "redis"` is set, but sessions are Flask's
+  signed cookies; `ENABLE_REDIS=0` keeps every Redis path skipped.
+- **Celery workers** — `health.py` pings Celery only when `ENABLE_REDIS=1`, and it imports
+  a `tasks` module that this project does not have. Leave `ENABLE_REDIS=0`.
+- **PostgreSQL** — `SQLALCHEMY_DATABASE_URI` is read from `DATABASE_URL`, but data access
+  goes through `sqlite3` in `db.py`, so the SQLite file is the real database.
+- **Containers and reverse proxies** — none are included; see
+  [DEPLOYMENT.md](DEPLOYMENT.md) for what is.
+
+---
+
+## Verification
+
+```bash
+python check_setup.py          # dependencies + modules + app creation
+python -m pytest -q            # the 23 tests, on temporary databases
+```
+
+`check_setup.py` reports missing optional packages (SendGrid, Twilio, Stripe, boto3...) as
+warnings. Only errors in the core section mean something is actually broken.

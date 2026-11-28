@@ -66,7 +66,7 @@ class Config:
     # Business logic
     ALLOW_DEMO_ADMIN = os.environ.get("ALLOW_DEMO_ADMIN", "0") == "1"
     AUTO_INIT = os.environ.get("AUTO_INIT", "1") == "1"
-    START_REFUND_SWEEPER = False  # Now handled by Celery
+    START_REFUND_SWEEPER = False  # production leaves the in-process sweeper off
     REFUND_SWEEP_SECONDS = int(os.environ.get("REFUND_SWEEP_SECONDS", 3600))
     RECEIPT_DEADLINE_HOURS = int(os.environ.get("RECEIPT_DEADLINE_HOURS", 48))
     DELIVERY_CODE_EXPIRY_HOURS = int(os.environ.get("DELIVERY_CODE_EXPIRY_HOURS", 24))
