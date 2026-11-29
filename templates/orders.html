@@ -53,6 +53,11 @@
             </div>
         </div>
         {{ status(order.status) }}
+        {% if order.refund_status == 'pending' %}<span class="badge badge-pending"><i class="fas fa-hourglass-half"></i> Refund processing</span>
+        {% elif order.refund_status == 'completed' %}<span class="badge badge-rejected"><i class="fas fa-rotate-left"></i> Refunded</span>
+        {% elif order.payment_status == 'paid' %}<span class="badge badge-verified"><i class="fas fa-check"></i> Paid</span>
+        {% else %}<span class="badge badge-pending"><i class="fas fa-credit-card"></i> Payment due</span>{% endif %}
+        {% if seller_view and order.status == 'new' and order.seller_confirm_due_at %}<span class="badge badge-pending"><i class="fas fa-hourglass-half"></i> Accept by {{ order.seller_confirm_due_at|when }}</span>{% endif %}
         {% if seller_view %}
             {% if next_status.get(order.status) %}
             {% if next_status[order.status] == 'shipped' and not order.ship_saved_at %}
@@ -61,7 +66,7 @@
             <form method="post" action="{{ url_for('main.order_advance', order_id=order.id) }}">
                 {{ csrf_field() }}
                 <button class="btn btn-primary" style="padding:8px 14px;font-size:12px" type="submit">
-                    <i class="fas fa-arrow-right"></i> Mark {{ next_status[order.status] }}
+                    <i class="fas fa-arrow-right"></i> {{ 'Accept order' if order.status == 'new' else 'Mark ' ~ next_status[order.status] }}
                 </button>
             </form>
             {% endif %}
@@ -72,6 +77,7 @@
             {% endif %}
         {% else %}
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            {% if order.payment_status != 'paid' %}<a class="btn btn-primary" style="padding:8px 14px;font-size:12px" href="{{ url_for('payments.checkout', kind='order', record_id=order.id) }}"><i class="fas fa-lock"></i> Pay now</a>{% endif %}
             <a class="btn btn-outline" style="padding:8px 14px;font-size:12px" href="{{ url_for('main.order_detail', order_id=order.id) }}">
                 <i class="fas fa-truck-fast"></i> Track order
             </a>

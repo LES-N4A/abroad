@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "_macros.html" import empty, csrf_field %}
+{% block title %}Order refunds{% endblock %}
+{% block content %}
+<div class="page-head">
+    <div><span class="eyebrow gold"><i class="fas fa-rotate-left"></i> Administrator</span><h1>Order refund queue</h1><p>Konnect refunds must first be sent from the merchant dashboard. Record completion here only after Konnect confirms it.</p></div>
+    <div class="page-head-actions"><a class="btn btn-outline" href="{{ url_for('main.admin_orders') }}"><i class="fas fa-box"></i> All orders</a></div>
+</div>
+{% if orders %}
+<div class="panel"><div class="table-wrap"><table class="data-table">
+    <thead><tr><th>Order</th><th>Buyer</th><th>Seller</th><th>Amount</th><th>Provider reference</th><th>Status</th><th>Action</th></tr></thead>
+    <tbody>{% for order in orders %}<tr>
+        <td>#{{ order.id }}<br><span class="small muted">{{ order.product_name }}</span></td>
+        <td>{{ order.buyer_name }}<br><span class="small muted">{{ order.buyer_email }}</span></td>
+        <td>{{ order.store_name or order.seller_name }}</td>
+        <td><strong>{{ order.total|money }}</strong></td>
+        <td><span class="small">{{ order.provider or 'demo' }}{% if order.merchant_ref %}<br>Order ref: {{ order.merchant_ref }}{% endif %}{% if order.provider_ref %}<br>Payment ref: {{ order.provider_ref }}{% endif %}</span></td>
+        <td><span class="badge badge-pending">{{ order.refund_status|title }}</span></td>
+        <td>
+            {% if order.provider == 'konnect' %}<p class="small muted">Issue the full refund in Konnect first.</p>{% endif %}
+            <form method="post" action="{{ url_for('main.admin_order_refund_complete', order_id=order.id) }}" data-confirm="Confirm that the refund was actually returned to the buyer through the provider?">
+                {{ csrf_field() }}<button class="btn btn-primary" type="submit"><i class="fas fa-check"></i> Record refund complete</button>
+            </form>
+        </td>
+    </tr>{% endfor %}</tbody>
+</table></div></div>
+{% else %}{{ empty('fa-circle-check', 'No refunds waiting', 'Unaccepted paid orders appear here after the three-day seller deadline.') }}{% endif %}
+{% endblock %}

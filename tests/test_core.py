@@ -284,6 +284,7 @@ def test_custom_request_escrow_receipt_verification_and_release(app, client):
 
     sign_in(client, "buyer")
     assert client.post(f"/escrow/{cart_id}/pay").status_code == 302
+    assert client.post(f"/checkout/cart/{cart_id}", data={"method": "bank_card"}).status_code == 302
     assert client.post(f"/escrow/{cart_id}/pay").status_code == 302
     with app.app_context():
         cart = query("SELECT * FROM carts WHERE id = ?", (cart_id,), one=True)
@@ -576,6 +577,9 @@ def test_local_order_lifecycle_cancel_confirm_and_review_gate(app, client):
     with app.app_context():
         order = query("SELECT * FROM orders WHERE product_id = ? AND status = 'new'",
                       (product_id,), one=True)
+
+    sign_in(client, "buyer")
+    assert client.post(f"/checkout/order/{order['id']}", data={"method": "e-DINAR"}).status_code == 302
 
     sign_in(client, "seller")
     assert client.post(f"/orders/{order['id']}/advance").status_code == 302

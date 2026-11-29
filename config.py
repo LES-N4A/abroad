@@ -60,13 +60,29 @@ class Config:
     STRIPE_PUBLISHABLE_KEY = os.environ.get("STRIPE_PUBLISHABLE_KEY")
     STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET")
 
+    # Buyer checkout. Development uses a clearly labelled local simulation;
+    # production defaults to Konnect and requires real merchant credentials.
+    PAYMENT_MODE = os.environ.get(
+        "PAYMENT_MODE", "demo" if os.environ.get("FLASK_ENV", "development") != "production" else "konnect"
+    ).strip().lower()
+    KONNECT_API_KEY = os.environ.get("KONNECT_API_KEY")
+    KONNECT_RECEIVER_WALLET_ID = os.environ.get("KONNECT_RECEIVER_WALLET_ID")
+    KONNECT_ENV = os.environ.get("KONNECT_ENV", "sandbox").strip().lower()
+    KONNECT_API_BASE = (
+        "https://api.konnect.network/api/v2"
+        if KONNECT_ENV == "production"
+        else "https://api.sandbox.konnect.network/api/v2"
+    )
+    PAYMENT_PUBLIC_URL = os.environ.get("PAYMENT_PUBLIC_URL", "").rstrip("/")
+    SELLER_CONFIRM_DEADLINE_HOURS = int(os.environ.get("SELLER_CONFIRM_DEADLINE_HOURS", "72"))
+
     # Monitoring
     SENTRY_DSN = os.environ.get("SENTRY_DSN")
 
     # Business logic
     ALLOW_DEMO_ADMIN = os.environ.get("ALLOW_DEMO_ADMIN", "0") == "1"
     AUTO_INIT = os.environ.get("AUTO_INIT", "1") == "1"
-    START_REFUND_SWEEPER = False  # production leaves the in-process sweeper off
+    START_REFUND_SWEEPER = os.environ.get("START_REFUND_SWEEPER", "0") == "1"  # enable for single-process installs
     REFUND_SWEEP_SECONDS = int(os.environ.get("REFUND_SWEEP_SECONDS", 3600))
     RECEIPT_DEADLINE_HOURS = int(os.environ.get("RECEIPT_DEADLINE_HOURS", 48))
     DELIVERY_CODE_EXPIRY_HOURS = int(os.environ.get("DELIVERY_CODE_EXPIRY_HOURS", 24))

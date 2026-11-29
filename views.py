@@ -21,7 +21,7 @@ from money import format_dt, from_millimes, to_millimes
 from otp import (code_display, ensure_delivery_code, ensure_order_code,
                  issue as issue_code, issue_order, order_code,
                  verify as verify_code, verify_order)
-from refunds import expire_overdue_carts
+from refunds import expire_overdue_carts, expire_unconfirmed_orders
 from services import (cart_items, cart_totals, notify, record_wallet,
                       seller_ids_for_cart, wallet_balance)
 
@@ -1123,9 +1123,9 @@ def product_order(product_id):
                 raise ValueError("out of stock")
             order_id = db.execute(
                 """INSERT INTO orders
-                   (buyer_id, seller_id, product_id, quantity, total, status, variant,
+                   (buyer_id, seller_id, product_id, quantity, total, status, payment_status, variant,
                     created_at, updated_at)
-                   VALUES (?, ?, ?, ?, ?, 'new', ?, ?, ?)""",
+                   VALUES (?, ?, ?, ?, ?, 'new', 'pending', ?, ?, ?)""",
                 (g.user["id"], product["seller_id"], product_id, quantity, total,
                  variant, stamp, stamp),
             ).lastrowid
@@ -1134,21 +1134,14 @@ def product_order(product_id):
               "error")
         return redirect(url_for("main.product_detail", product_id=product_id))
     notify(
-        product["seller_id"],
-        "New order received",
-        f"{g.user['name']} ordered {quantity} × {product['name']}"
-        + (f" ({variant})" if variant else "") + f" · {format_dt(total)}.",
-        url_for("main.orders"),
-    )
-    notify(
         g.user["id"],
-        f"Order #{order_id} placed",
+        f"Order #{order_id} awaiting payment",
         f"{quantity} × {product['name']}" + (f" ({variant})" if variant else "")
-        + f" · {format_dt(total)}. The seller will confirm it shortly.",
-        url_for("main.orders"),
+        + f" · {format_dt(total)}. Complete checkout to send the order to the seller.",
+        url_for("payments.checkout", kind="order", record_id=order_id),
     )
-    flash(f"Order #{order_id} placed. The seller has been notified.", "success")
-    return redirect(url_for("main.order_detail", order_id=order_id))
+    flash(f"Order #{order_id} created. Complete payment to confirm it.", "info")
+    return redirect(url_for("payments.checkout", kind="order", record_id=order_id))
 
 
 # ---------------------------------------------------------------------------
@@ -1176,6 +1169,7 @@ def order_with_people(order_id=None, where=None, args=()):
 @main_bp.get("/orders/<int:order_id>")
 @login_required
 def order_detail(order_id):
+    expire_unconfirmed_orders()
     order = order_with_people(order_id)
     if not order:
         abort(404)
@@ -1189,6 +1183,10 @@ def order_detail(order_id):
         "SELECT * FROM product_reviews WHERE product_id = ? AND buyer_id = ?",
         (order["product_id"], order["buyer_id"]), one=True,
     )
+    payment_attempts = query(
+        "SELECT * FROM payment_attempts WHERE order_id=? ORDER BY id DESC LIMIT 5",
+        (order_id,),
+    )
     return render_template(
         "order_detail.html",
         order=order,
@@ -1197,6 +1195,7 @@ def order_detail(order_id):
         review=review,
         delivery_code=delivery_code,
         is_buyer=g.user["id"] == order["buyer_id"],
+        payment_attempts=payment_attempts,
     )
 
 
@@ -1258,6 +1257,13 @@ def order_cancel(order_id):
     if order["status"] not in ("new", "processing"):
         flash("This order has already shipped. Open the order and message the seller instead.",
               "error")
+        return redirect(url_for("main.order_detail", order_id=order_id))
+    if order["payment_status"] == "paid":
+        flash("This order has been paid. Message the seller if you need help with a refund.", "error")
+        return redirect(url_for("main.order_detail", order_id=order_id))
+    if query("SELECT id FROM payment_attempts WHERE order_id=? AND status='pending' AND expires_at>?",
+             (order_id, datetime.now().strftime(STAMP)), one=True):
+        flash("Finish or close the pending checkout before cancelling this order.", "error")
         return redirect(url_for("main.order_detail", order_id=order_id))
 
     stamp = datetime.now().strftime(STAMP)
@@ -1433,6 +1439,7 @@ def products_bulk_upload():
 @main_bp.get("/orders")
 @login_required
 def orders():
+    expire_unconfirmed_orders()
     if g.user["role"] in SELLER_ROLES:
         rows = query(
             """SELECT o.*, p.name AS product_name, p.image_url,
@@ -1478,6 +1485,9 @@ def order_delivered(order_id):
                   (order_id, g.user["id"]), one=True)
     if not order:
         abort(404)
+    if order["payment_status"] != "paid":
+        flash("This order must be paid before delivery can be confirmed.", "error")
+        return redirect(url_for("main.order_detail", order_id=order_id))
     if order["status"] != "shipped":
         flash("You can mark this order delivered once the seller has shipped it.", "error")
         return redirect(url_for("main.order_detail", order_id=order_id))
@@ -1518,12 +1528,16 @@ def order_delivered(order_id):
 @main_bp.post("/orders/<int:order_id>/advance")
 @roles_required(*SELLER_ROLES)
 def order_advance(order_id):
+    expire_unconfirmed_orders()
     order = query(
         "SELECT * FROM orders WHERE id = ? AND seller_id = ?",
         (order_id, g.user["id"]), one=True,
     )
     if not order:
         abort(404)
+    if order["payment_status"] != "paid":
+        flash("The buyer must complete checkout before you can process this order.", "error")
+        return redirect(url_for("main.order_detail", order_id=order_id))
     if order["status"] == "shipped":
         flash("This parcel is with the buyer now — they mark it delivered with their delivery code.", "info")
         return redirect(url_for("main.order_detail", order_id=order_id))
@@ -1537,8 +1551,18 @@ def order_advance(order_id):
         flash("The buyer has not saved a delivery address yet. Ask them to add it before you ship.", "error")
         return redirect(url_for("main.order_detail", order_id=order_id))
 
-    execute("UPDATE orders SET status = ?, updated_at = ? WHERE id = ?",
-            (target, datetime.now().strftime(STAMP), order_id))
+    accepted_at = datetime.now().strftime(STAMP)
+    cursor = get_db().execute(
+        """UPDATE orders SET status=?,updated_at=?,
+                  seller_confirmed_at=CASE WHEN ?='processing' THEN ? ELSE seller_confirmed_at END,
+                  seller_confirm_due_at=CASE WHEN ?='processing' THEN NULL ELSE seller_confirm_due_at END
+           WHERE id=? AND seller_id=? AND status=? AND payment_status='paid'""",
+        (target, accepted_at, target, accepted_at, target, order_id, g.user["id"], order["status"]),
+    )
+    get_db().commit()
+    if cursor.rowcount != 1:
+        flash("This order changed before your update. Reload the page and try again.", "warning")
+        return redirect(url_for("main.orders"))
 
     if target == "shipped":
         # The buyer's code exists from the moment the parcel is on its way.
@@ -1607,60 +1631,7 @@ def pay_escrow(cart_id):
         flash("That escrow payment is not available.", "info")
         return redirect(request.referrer or url_for("main.escrow"))
 
-    current = datetime.now()
-    due = (current + timedelta(days=2)).strftime(STAMP)
-    total, _ = cart_totals(cart_id)
-    amount = total + (cart["traveler_fee"] or 0)
-    db = get_db()
-    cursor = db.execute(
-        """UPDATE carts SET paid = 1, paid_at = ?, receipt_due_at = ?,
-                            updated_at = ?
-           WHERE id = ? AND buyer_id = ? AND status = 'assigned' AND paid = 0""",
-        (
-            current.strftime(STAMP), due, current.strftime(STAMP),
-            cart_id, g.user["id"],
-        ),
-    )
-    if cursor.rowcount != 1:
-        db.rollback()
-        flash("That escrow payment was already recorded.", "info")
-        return redirect(request.referrer or url_for("main.escrow"))
-    db.execute(
-        """INSERT OR IGNORE INTO wallet_transactions
-           (user_id, amount, kind, description, reference, created_at)
-           VALUES (?, ?, 'escrow', ?, ?, ?)""",
-        (
-            g.user["id"],
-            -amount,
-            f"Escrow payment · cart #{cart_id}",
-            f"escrow-pay-{cart_id}",
-            current.strftime(STAMP),
-        ),
-    )
-    db.execute(
-        """INSERT INTO escrow_events
-           (cart_id, from_state, to_state, actor_id, note, created_at)
-           VALUES (?, 'assigned', 'assigned', ?, 'Buyer paid into escrow', ?)""",
-        (cart_id, g.user["id"], current.strftime(STAMP)),
-    )
-    db.commit()
-    # The buyer's release code is issued as soon as the money is in escrow, so
-    # they hold it before the parcel arrives and can confirm the delivery.
-    issue_code(cart_id)
-    notify(
-        cart["traveler_id"],
-        "Buyer paid into escrow",
-        f"Cart #{cart_id} has {format_dt(cart['traveler_fee'])} delivery fee secured. Upload the receipt within 2 days.",
-        url_for("main.traveler_dashboard"),
-    )
-    notify(
-        g.user["id"],
-        "Payment secured in escrow — your delivery code is ready",
-        f"Cart #{cart_id} is funded and your release code is on the escrow page. Use it only once the parcel is in your hands.",
-        url_for("main.escrow"),
-    )
-    flash("Payment secured in escrow. Your delivery code is ready — share it only after you receive the parcel.", "success")
-    return redirect(request.referrer or url_for("main.escrow"))
+    return redirect(url_for("payments.checkout", kind="cart", record_id=cart_id))
 
 
 @main_bp.post("/escrow/<int:cart_id>/release")
@@ -1714,7 +1685,12 @@ def cart_detail(cart_id):
            WHERE e.cart_id = ? ORDER BY e.created_at, e.id""",
         (cart_id,),
     )
-    return render_template("cart_detail.html", cart=cart, events=events)
+    payment_attempts = query(
+        "SELECT * FROM payment_attempts WHERE cart_id=? ORDER BY id DESC LIMIT 5",
+        (cart_id,),
+    )
+    return render_template("cart_detail.html", cart=cart, events=events,
+                           payment_attempts=payment_attempts)
 
 
 @main_bp.post("/carts/<int:cart_id>/cancel")
@@ -1726,6 +1702,10 @@ def cart_cancel(cart_id):
         abort(404)
     if cart["status"] not in ("open", "assigned") or cart["paid"]:
         flash("A paid or in-progress request cannot be cancelled here.", "error")
+        return redirect(request.referrer or url_for("main.escrow"))
+    if query("SELECT id FROM payment_attempts WHERE cart_id=? AND status='pending' AND expires_at>?",
+             (cart_id, datetime.now().strftime(STAMP)), one=True):
+        flash("Finish or close the pending checkout before cancelling this request.", "error")
         return redirect(request.referrer or url_for("main.escrow"))
     if cart["status"] == "assigned" and cart["trip_id"]:
         _, weight = cart_totals(cart_id)
@@ -2643,6 +2623,63 @@ def admin_orders():
            ORDER BY o.created_at DESC"""
     )
     return render_template("admin_orders.html", orders=rows)
+
+
+@main_bp.get("/admin/order-refunds")
+@admin_required
+def admin_order_refunds():
+    rows = query(
+        """SELECT o.*,p.name AS product_name,b.name AS buyer_name,b.email AS buyer_email,
+                  s.name AS seller_name,s.store_name,pa.provider,pa.provider_ref,pa.merchant_ref,pa.method
+           FROM orders o JOIN products p ON p.id=o.product_id
+           JOIN users b ON b.id=o.buyer_id JOIN users s ON s.id=o.seller_id
+           LEFT JOIN payment_attempts pa ON pa.id=(
+               SELECT id FROM payment_attempts WHERE order_id=o.id AND status='succeeded'
+               ORDER BY id DESC LIMIT 1
+           )
+           WHERE o.refund_status IN ('pending','failed')
+           ORDER BY o.cancelled_at DESC"""
+    )
+    return render_template("admin_order_refunds.html", orders=rows)
+
+
+@main_bp.post("/admin/order-refunds/<int:order_id>/complete")
+@admin_required
+def admin_order_refund_complete(order_id):
+    order = query(
+        "SELECT * FROM orders WHERE id=? AND refund_status IN ('pending','failed') AND status='cancelled'",
+        (order_id,), one=True,
+    )
+    if not order:
+        abort(404)
+    now = datetime.now().strftime(STAMP)
+    with transaction() as db:
+        updated = db.execute(
+            """UPDATE orders SET refund_status='completed',payment_status='refunded',
+                      refund_completed_at=?,updated_at=?
+               WHERE id=? AND status='cancelled' AND refund_status IN ('pending','failed')""",
+            (now, now, order_id),
+        )
+        if updated.rowcount != 1:
+            flash("This refund was already updated.", "info")
+            return redirect(url_for("main.admin_order_refunds"))
+        db.execute(
+            """INSERT OR IGNORE INTO wallet_transactions
+               (user_id,amount,kind,description,reference,created_at)
+               VALUES (?,?,'refund',?,?,?)""",
+            (order["buyer_id"], order["total"],
+             f"Refund confirmed for order #{order_id}", f"order-refund-{order_id}", now),
+        )
+        db.execute(
+            """INSERT INTO audit_log(actor_id,action,entity,entity_id,details,created_at)
+               VALUES (?, 'payment.order_refund_completed','orders',?,?,?)""",
+            (g.user["id"], order_id, "Administrator confirmed provider refund", now),
+        )
+    notify(order["buyer_id"], "Order refund recorded",
+           f"Your refund for order #{order_id} has been confirmed by the administrator.",
+           url_for("main.order_detail", order_id=order_id))
+    flash(f"Refund for order #{order_id} marked complete.", "success")
+    return redirect(url_for("main.admin_order_refunds"))
 
 
 @main_bp.get("/admin/requests")

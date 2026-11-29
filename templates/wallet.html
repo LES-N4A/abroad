@@ -8,6 +8,7 @@
         <span class="eyebrow"><i class="fas fa-wallet"></i> Wallet</span>
         <h1>{{ 'Escrow payments & refunds' if current_user.role == 'buyer' else 'Earnings & payouts' }}</h1>
         <p>Every top-up, escrow payment, release, refund and payout request is recorded here.</p>
+        {% if current_user.role == 'buyer' %}<p class="small muted">For purchases, choose bank card or e-DINAR at checkout. The balance top-up below is a demo wallet feature.</p>{% endif %}
     </div>
     <div class="page-head-actions">
         {% if current_user.role in ('seller', 'pro') %}

@@ -28,6 +28,7 @@ from db import get_db
 from security import csrf_token, hash_password, valid_csrf
 from services import unread_counts
 from views import main_bp
+from payments import payments_bp
 
 # Import new production modules
 from health import health_bp
@@ -86,6 +87,7 @@ def create_app(test_config=None):
     # Register blueprints
     app.register_blueprint(auth_bp)
     app.register_blueprint(main_bp)
+    app.register_blueprint(payments_bp)
     app.register_blueprint(health_bp)
 
     # Register webhooks only if payment is enabled

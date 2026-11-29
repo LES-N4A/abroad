@@ -17,6 +17,7 @@ from db import get_db
 from security import csrf_token, hash_password, valid_csrf
 from services import unread_counts
 from views import main_bp
+from payments import payments_bp
 
 
 def create_app(test_config=None):
@@ -44,6 +45,17 @@ def create_app(test_config=None):
         REFUND_SWEEP_SECONDS=int(os.environ.get("REFUND_SWEEP_SECONDS", "60")),
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",
+        PAYMENT_MODE=os.environ.get("PAYMENT_MODE", "demo").strip().lower(),
+        KONNECT_API_KEY=os.environ.get("KONNECT_API_KEY"),
+        KONNECT_RECEIVER_WALLET_ID=os.environ.get("KONNECT_RECEIVER_WALLET_ID"),
+        KONNECT_ENV=os.environ.get("KONNECT_ENV", "sandbox").strip().lower(),
+        KONNECT_API_BASE=(
+            "https://api.konnect.network/api/v2"
+            if os.environ.get("KONNECT_ENV", "sandbox").strip().lower() == "production"
+            else "https://api.sandbox.konnect.network/api/v2"
+        ),
+        PAYMENT_PUBLIC_URL=os.environ.get("PAYMENT_PUBLIC_URL", "").rstrip("/"),
+        SELLER_CONFIRM_DEADLINE_HOURS=int(os.environ.get("SELLER_CONFIRM_DEADLINE_HOURS", "72")),
     )
     if test_config:
         app.config.update(test_config)
@@ -54,6 +66,7 @@ def create_app(test_config=None):
     db.init_app(app)
     app.register_blueprint(auth_bp)
     app.register_blueprint(main_bp)
+    app.register_blueprint(payments_bp)
 
     app.jinja_env.filters["money"] = money
     app.jinja_env.filters["dinars"] = dinars

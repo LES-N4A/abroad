@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "_macros.html" import csrf_field %}
+{% block title %}Secure checkout{% endblock %}
+{% block content %}
+<div class="page-head">
+    <div>
+        <span class="eyebrow"><i class="fas fa-lock"></i> Buyer checkout</span>
+        <h1>Choose a payment method</h1>
+        <p>{% if kind == 'order' %}Order #{{ record.id }} · {{ label }}{% else %}Traveler request #{{ record.id }} · {{ label }}{% endif %}</p>
+    </div>
+    <div class="page-head-actions"><a class="btn btn-outline" href="{{ url_for('main.order_detail', order_id=record.id) if kind == 'order' else url_for('main.cart_detail', cart_id=record.id) }}"><i class="fas fa-arrow-left"></i> Back</a></div>
+</div>
+<div class="dashboard-grid">
+    <main class="main-content">
+        <section class="panel">
+            <h2 style="margin-top:0">Payment method</h2>
+            {% if mode == 'demo' %}
+            <div class="notice warning"><i class="fas fa-flask"></i><div><strong>Demo checkout</strong><br>No real card or e-DINAR account is charged. Do not enter card numbers or banking details here.</div></div>
+            {% else %}
+            <div class="notice info"><i class="fas fa-shield-halved"></i><div>You’ll complete payment on Konnect’s secure hosted checkout. Abroad never asks you to enter card details on this page.</div></div>
+            {% if not ready %}<div class="notice warning"><i class="fas fa-triangle-exclamation"></i><div>Konnect is not configured. Set the sandbox API key and receiver wallet ID in the local environment to enable checkout.</div></div>{% endif %}
+            {% endif %}
+            <form method="post" style="margin-top:18px">
+                {{ csrf_field() }}
+                {% for method, title in methods.items() %}
+                <label class="panel" style="display:flex;align-items:center;gap:12px;padding:16px;margin:10px 0;cursor:pointer">
+                    <input type="radio" name="method" value="{{ method }}" required {% if loop.first %}checked{% endif %} {% if not ready %}disabled{% endif %}>
+                    <span><strong>{{ title }}</strong><span class="small muted" style="display:block">{{ 'Simulate this method for the project demo' if mode == 'demo' else 'Pay through Konnect' }}</span></span>
+                </label>
+                {% endfor %}
+                <button class="btn btn-primary" type="submit" {% if not ready %}disabled{% endif %}><i class="fas {{ 'fa-flask' if mode == 'demo' else 'fa-lock' }}"></i> {{ 'Simulate payment' if mode == 'demo' else 'Continue to secure checkout' }}</button>
+            </form>
+        </section>
+    </main>
+    <aside class="sidebar"><section class="sidebar-box">
+        <h2 style="margin-top:0">Order summary</h2>
+        <div class="info-row"><span>{{ 'Product' if kind == 'order' else 'Request' }}</span><strong>{{ label }}</strong></div>
+        <div class="info-row" style="margin-top:12px"><span>Total due</span><strong class="product-price">{{ amount|money }}</strong></div>
+        {% if kind == 'cart' %}<p class="small muted" style="margin-top:12px">Payment funds the traveler request. Your receipt deadline begins after successful payment.</p>{% else %}<p class="small muted" style="margin-top:12px">The seller can start processing after checkout succeeds.</p>{% endif %}
+    </section></aside>
+</div>
+{% endblock %}

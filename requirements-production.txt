@@ -3,28 +3,28 @@
 # Everything here corresponds to an import in the project.
 
 # Core
-Flask>=3.0,<4
-Werkzeug>=3.0,<4
-python-dotenv>=1.0.0     # loads .env
+Flask>=3.1.3,<4
+Werkzeug>=3.1.9,<4
+python-dotenv>=1.2.4,<2     # loads .env
 
 # Production mode (app_production.py)
-Flask-Limiter>=3.5.0     # rate_limiting.py
+Flask-Limiter>=4.1.1,<5     # rate_limiting.py
 Flask-Talisman>=1.1.0    # middleware/security.py
-python-json-logger>=2.0.7  # middleware/logging_config.py
-sentry-sdk[flask]>=1.39.1  # optional, only with SENTRY_DSN
+python-json-logger>=4.2.0,<5  # middleware/logging_config.py
+sentry-sdk[flask]>=3.0.1,<4  # optional, only with SENTRY_DSN
 
 # Optional service integrations (all off by default)
-sendgrid>=6.11.0         # services/email_service.py
-twilio>=8.11.0           # services/sms_service.py
-stripe>=7.7.0            # services/payment_service.py, webhooks.py
-boto3>=1.34.13           # services/storage_service.py (S3)
-cloudinary>=1.36.0       # services/storage_service.py (alternative to S3)
-Pillow>=10.1.0           # image resizing in storage_service.py
-redis>=5.0.1             # health.py, only when ENABLE_REDIS=1
+sendgrid>=6.12.5,<7      # services/email_service.py
+twilio>=9.13.0,<10       # services/sms_service.py
+stripe>=17.1.0,<18       # services/payment_service.py, webhooks.py
+boto3>=1.44.13,<2        # services/storage_service.py (S3)
+cloudinary>=1.47.0,<2    # services/storage_service.py (alternative to S3)
+Pillow>=13.0.0,<14       # image resizing in storage_service.py
+redis>=8.2.0,<9          # health.py, only when ENABLE_REDIS=1
 
 # Server
-gunicorn>=22.0.0,<24     # deploy/abroad.service runs: gunicorn wsgi:app
+gunicorn>=27.0.1,<28     # deploy/abroad.service runs: gunicorn wsgi:app
 
 # Tests
-pytest>=8.0.0
-pytest-cov>=4.1.0
+pytest>=9.2.0,<10
+pytest-cov>=7.1.0,<8

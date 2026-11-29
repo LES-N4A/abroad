@@ -125,7 +125,7 @@
         <section class="sidebar-box">
             <h2 style="font-size:16px;margin-bottom:8px">Delivery code</h2>
             {% if cart.payment_due %}
-            <p class="small muted" style="margin-bottom:10px">Fund escrow first. The traveler cannot buy until payment is secured.</p>
+            <p class="small muted" style="margin-bottom:10px">Pay by bank card or e-DINAR to fund escrow. The traveler can start after checkout succeeds.</p>
             <form method="post" action="{{ url_for('main.pay_escrow', cart_id=cart.id) }}">
                 {{ csrf_field() }}
                 <button class="btn btn-success" type="submit" style="width:100%"><i class="fas fa-shield-halved"></i> Pay into escrow</button>
@@ -136,6 +136,7 @@
                 <button class="btn btn-ghost danger-text" type="submit" style="width:100%"><i class="fas fa-xmark"></i> Cancel request</button>
             </form>
             {% endif %}
+            {% if payment_attempts %}<div class="small muted" style="margin-top:12px">Latest checkout: {{ payment_attempts[0].status|title }}{% if payment_attempts[0].status == 'pending' %} · <a href="{{ url_for('payments.checkout', kind='cart', record_id=cart.id) }}">Continue payment</a>{% endif %}</div>{% endif %}
             {% elif cart.code and cart.status in ('assigned', 'purchased', 'in_transit', 'delivered') %}
             <div class="code-box">
                 <div class="code-label">Delivery code</div>

@@ -30,8 +30,18 @@
                 <div style="text-align:right">
                     <div class="product-price">{{ order.total|money }}</div>
                     {{ status(order.status) }}
+                    {% if order.refund_status == 'completed' %}<span class="badge badge-rejected" style="display:inline-block;margin-top:5px"><i class="fas fa-rotate-left"></i> Refunded</span>
+                    {% elif order.refund_status == 'pending' %}<span class="badge badge-pending" style="display:inline-block;margin-top:5px"><i class="fas fa-hourglass-half"></i> Refund processing</span>
+                    {% elif order.payment_status == 'paid' %}<span class="badge badge-verified" style="display:inline-block;margin-top:5px"><i class="fas fa-check"></i> Held for order{% if order.payment_method %} · {{ 'e-DINAR' if order.payment_method == 'e-DINAR' else 'Card' }}{% endif %}</span>
+                    {% else %}<span class="badge badge-pending" style="display:inline-block;margin-top:5px"><i class="fas fa-credit-card"></i> Payment due</span>{% endif %}
                 </div>
             </div>
+
+            {% if is_buyer and order.refund_status == 'pending' %}<div class="notice warning" style="margin-top:16px"><i class="fas fa-hourglass-half"></i><div>The seller missed the three-day acceptance deadline. Your refund is awaiting provider processing.</div></div>{% endif %}
+            {% if is_buyer and order.refund_status == 'completed' %}<div class="notice info" style="margin-top:16px"><i class="fas fa-rotate-left"></i><div>This order was not accepted in time and its refund is recorded as complete.</div></div>{% endif %}
+            {% if is_buyer and order.payment_status != 'paid' and order.status != 'cancelled' %}
+            <div class="notice warning" style="margin-top:16px"><i class="fas fa-credit-card"></i><div><strong>Complete payment to confirm this order.</strong><br>Pay by bank card or e-DINAR before the seller can start processing.<div style="margin-top:10px"><a class="btn btn-primary" href="{{ url_for('payments.checkout', kind='order', record_id=order.id) }}"><i class="fas fa-lock"></i> Continue to checkout</a></div></div></div>
+            {% endif %}
 
             {% if order.status == 'cancelled' %}
             <div class="notice warning" style="margin-top:16px">
@@ -68,6 +78,12 @@
                     {% elif order.status == 'processing' %}
                     <h4><i class="fas fa-box"></i> Seller is preparing your order</h4>
                     <p>You can still cancel before it ships.</p>
+                    {% elif order.status == 'new' and order.payment_status == 'paid' %}
+                    <h4><i class="fas fa-hourglass-half"></i> Waiting for seller acceptance</h4>
+                    <p>The seller must accept within 3 days of payment or the order is cancelled and refunded.</p>
+                    {% elif order.payment_status != 'paid' %}
+                    <h4><i class="fas fa-credit-card"></i> Payment required</h4>
+                    <p>Complete checkout by bank card or e-DINAR to send this order to the seller.</p>
                     {% else %}
                     <h4><i class="fas fa-clock"></i> Waiting for the seller to confirm</h4>
                     <p>The seller was notified and will process your order shortly.</p>
@@ -139,7 +155,7 @@
 
             {% if is_buyer %}
             <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
-                {% if order.status in ('new', 'processing') %}
+                {% if order.status in ('new', 'processing') and order.payment_status != 'paid' %}
                 <form method="post" action="{{ url_for('main.order_cancel', order_id=order.id) }}"
                       data-confirm="Cancel this order? The stock goes back to the seller.">
                     {{ csrf_field() }}
@@ -236,7 +252,7 @@
 
         <section class="sidebar-box">
             <h2 style="font-size:16px;margin-bottom:8px">How this order works</h2>
-            <p class="small muted">Local marketplace orders are handled directly by the seller. Pickup or delivery and payment are agreed between the two of you in messages.</p>
+            <p class="small muted">Pay by bank card or e-DINAR at checkout. The seller has 3 days to accept a paid order. If they do not, the order is cancelled and refunded. Accepted orders remain held in Abroad’s order ledger until delivery is confirmed.</p>
         </section>
     </aside>
 </div>

@@ -42,6 +42,14 @@ CREATE TABLE orders (
     total INTEGER NOT NULL CHECK (total >= 0),
     status TEXT NOT NULL DEFAULT 'new'
         CHECK (status IN ('new', 'processing', 'shipped', 'delivered', 'cancelled')),
+    payment_status TEXT NOT NULL DEFAULT 'paid'
+        CHECK (payment_status IN ('pending', 'paid', 'failed', 'refunded')),
+    payment_method TEXT,
+    seller_confirm_due_at TEXT,
+    seller_confirmed_at TEXT,
+    refund_status TEXT NOT NULL DEFAULT 'none'
+        CHECK (refund_status IN ('none', 'pending', 'completed', 'failed')),
+    refund_completed_at TEXT,
     variant TEXT,
     confirmed_at TEXT,
     cancelled_at TEXT,
@@ -286,9 +294,35 @@ CREATE INDEX idx_product_options_product ON product_options(product_id, kind, po
 CREATE INDEX idx_audit_created ON audit_log(created_at);
 CREATE INDEX idx_payout_status ON payout_requests(status, created_at);
 CREATE INDEX idx_orders_flow ON orders(status, created_at);
+CREATE INDEX idx_orders_seller_confirmation ON orders(status, payment_status, seller_confirm_due_at);
 CREATE UNIQUE INDEX idx_product_reviews_once ON product_reviews(product_id, buyer_id);
 
 CREATE TABLE app_meta (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS payment_attempts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    order_id INTEGER REFERENCES orders(id) ON DELETE CASCADE,
+    cart_id INTEGER REFERENCES carts(id) ON DELETE CASCADE,
+    provider TEXT NOT NULL CHECK (provider IN ('demo', 'konnect')),
+    method TEXT NOT NULL CHECK (method IN ('bank_card', 'e-DINAR')),
+    provider_ref TEXT UNIQUE,
+    merchant_ref TEXT NOT NULL UNIQUE,
+    checkout_url TEXT,
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    currency TEXT NOT NULL DEFAULT 'TND',
+    status TEXT NOT NULL DEFAULT 'pending'
+        CHECK (status IN ('pending', 'succeeded', 'failed', 'expired')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+    expires_at TEXT,
+    settled_at TEXT,
+    CHECK ((order_id IS NOT NULL AND cart_id IS NULL) OR
+           (order_id IS NULL AND cart_id IS NOT NULL))
+);
+
+CREATE INDEX IF NOT EXISTS idx_payment_attempts_order ON payment_attempts(order_id, created_at);
+CREATE INDEX IF NOT EXISTS idx_payment_attempts_cart ON payment_attempts(cart_id, created_at);

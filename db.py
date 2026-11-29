@@ -52,6 +52,12 @@ SCHEMA_COLUMNS = {
         ("listing_type", "TEXT NOT NULL DEFAULT 'travel'"),
     ],
     "orders": [
+        ("payment_status", "TEXT NOT NULL DEFAULT 'paid'"),
+        ("payment_method", "TEXT"),
+        ("seller_confirm_due_at", "TEXT"),
+        ("seller_confirmed_at", "TEXT"),
+        ("refund_status", "TEXT NOT NULL DEFAULT 'none'"),
+        ("refund_completed_at", "TEXT"),
         ("variant", "TEXT"),
         ("confirmed_at", "TEXT"),
         ("cancelled_at", "TEXT"),
@@ -117,6 +123,38 @@ def ensure_schema():
         "CREATE UNIQUE INDEX IF NOT EXISTS idx_wallet_reference "
         "ON wallet_transactions(reference)"
     )
+    db.execute(
+        """CREATE TABLE IF NOT EXISTS payment_attempts (
+               id INTEGER PRIMARY KEY AUTOINCREMENT,
+               user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+               order_id INTEGER REFERENCES orders(id) ON DELETE CASCADE,
+               cart_id INTEGER REFERENCES carts(id) ON DELETE CASCADE,
+               provider TEXT NOT NULL CHECK (provider IN ('demo', 'konnect')),
+               method TEXT NOT NULL CHECK (method IN ('bank_card', 'e-DINAR')),
+               provider_ref TEXT UNIQUE,
+               merchant_ref TEXT NOT NULL UNIQUE,
+               checkout_url TEXT,
+               amount INTEGER NOT NULL CHECK (amount > 0),
+               currency TEXT NOT NULL DEFAULT 'TND',
+               status TEXT NOT NULL DEFAULT 'pending'
+                   CHECK (status IN ('pending', 'succeeded', 'failed', 'expired')),
+               created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+               updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
+               expires_at TEXT,
+               settled_at TEXT,
+               CHECK ((order_id IS NOT NULL AND cart_id IS NULL) OR
+                      (order_id IS NULL AND cart_id IS NOT NULL))
+           )"""
+    )
+    db.execute("CREATE INDEX IF NOT EXISTS idx_payment_attempts_order ON payment_attempts(order_id, created_at)")
+    db.execute("CREATE INDEX IF NOT EXISTS idx_payment_attempts_cart ON payment_attempts(cart_id, created_at)")
+    # Start a fresh three-day confirmation window for existing paid orders
+    # the first time this migration is applied.
+    db.execute(
+        """UPDATE orders SET seller_confirm_due_at=datetime('now','localtime','+3 days')
+           WHERE payment_status='paid' AND status='new' AND seller_confirm_due_at IS NULL"""
+    )
+    db.execute("CREATE INDEX IF NOT EXISTS idx_orders_seller_confirmation ON orders(status,payment_status,seller_confirm_due_at)")
     db.execute(
         """CREATE TABLE IF NOT EXISTS product_images (
                id INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Payment status{% endblock %}
+{% block content %}
+<div class="page-head"><div><span class="eyebrow"><i class="fas fa-receipt"></i> Checkout</span><h1>Payment status</h1><p>Reference {{ attempt.merchant_ref }}</p></div></div>
+<section class="panel" style="max-width:720px;margin:auto;text-align:center;padding:32px">
+    {% if attempt.status == 'succeeded' %}
+    <div class="stat-icon revenue" style="margin:0 auto 14px"><i class="fas fa-check"></i></div><h2>Payment successful</h2>
+    <p>Your {{ method_label }} payment of <strong>{{ attempt.amount|money }}</strong> TND is confirmed.</p>
+    <p class="small muted">{% if attempt.order_id %}Your order payment is recorded. The seller has 3 days to accept the order.{% else %}Your traveler request is now funded in escrow.{% endif %}</p>
+    {% elif attempt.status == 'pending' %}
+    <div class="stat-icon orders" style="margin:0 auto 14px"><i class="fas fa-hourglass-half"></i></div><h2>Payment is still processing</h2>
+    <p>We haven’t received confirmation yet. Refresh this page in a moment.</p>
+    <a class="btn btn-primary" href="{{ url_for('payments.status', attempt_id=attempt.id) }}"><i class="fas fa-rotate"></i> Refresh status</a>
+    {% else %}
+    <div class="stat-icon" style="margin:0 auto 14px"><i class="fas fa-circle-xmark"></i></div><h2>Payment wasn’t completed</h2>
+    <p class="small muted">No successful payment was recorded. You can return to checkout and try again.</p>
+    {% endif %}
+    <div style="display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin-top:20px">
+        <a class="btn btn-outline" href="{{ follow_url }}">View {{ 'order' if attempt.order_id else 'request' }}</a>
+        {% if attempt.status != 'succeeded' %}<a class="btn btn-outline" href="{{ url_for('payments.checkout', kind='order' if attempt.order_id else 'cart', record_id=attempt.order_id or attempt.cart_id) }}">Back to checkout</a>{% endif %}
+    </div>
+</section>
+{% endblock %}
