@@ -88,6 +88,10 @@
             {% endif %}
             {% if order.status == 'delivered' and order.reviewed %}
             <span class="badge badge-verified"><i class="fas fa-star"></i> Reviewed</span>
+            {% elif order.status == 'delivered' %}
+            <a class="btn btn-outline" style="padding:8px 14px;font-size:12px" href="{{ url_for('main.product_detail', product_id=order.product_id, tab='reviews') }}">
+                <i class="fas fa-star"></i> Review (optional)
+            </a>
             {% endif %}
         </div>
         {% endif %}
