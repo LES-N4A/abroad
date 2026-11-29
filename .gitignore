@@ -16,3 +16,4 @@ pytest-of-*
 # Android build output and the local signing key
 *.apk
 android/abroad-release.jks
+tmp*/
