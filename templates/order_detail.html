@@ -75,6 +75,33 @@
                 </div>
             </div>
 
+            {% if is_buyer and order.status == 'shipped' %}
+            <div class="panel" style="margin-top:18px;padding:18px">
+                <div class="section-header" style="margin-bottom:10px">
+                    <h2 style="font-size:16px;margin:0"><i class="fas fa-key"></i> Delivery code</h2>
+                </div>
+                <p class="small muted" style="margin-bottom:12px">
+                    The seller shipped your order. When the parcel is in your hands, enter this code to mark it delivered and pay the seller.
+                </p>
+                {% if delivery_code %}
+                <div class="code-box">
+                    <div class="code-label">Your delivery code</div>
+                    <div class="secret-code">{{ delivery_code }}</div>
+                    <p>Expires 24 hours after issue — reload the page for a fresh one</p>
+                    <button class="copy-code" type="button" data-copy="{{ delivery_code }}"><i class="fas fa-copy"></i> Copy code</button>
+                </div>
+                {% endif %}
+                <form method="post" action="{{ url_for('main.order_delivered', order_id=order.id) }}" style="margin-top:12px">
+                    {{ csrf_field() }}
+                    <div class="form-group">
+                        <label for="order-code">Enter the code to confirm delivery</label>
+                        <input id="order-code" name="code" class="form-control" placeholder="123-456" inputmode="numeric" required>
+                    </div>
+                    <button class="btn btn-success" type="submit"><i class="fas fa-box-open"></i> Mark delivered</button>
+                </form>
+            </div>
+            {% endif %}
+
             {% if is_buyer and order.status in ('processing', 'shipped') %}
             <div class="panel" style="margin-top:18px;padding:18px">
                 <div class="section-header" style="margin-bottom:10px">

@@ -65,7 +65,9 @@
                 </button>
             </form>
             {% endif %}
-            {% else %}
+            {% elif order.status == 'shipped' %}
+            <span class="badge badge-pending"><i class="fas fa-truck-fast"></i> Shipped — buyer confirms</span>
+            {% elif order.status == 'delivered' %}
             <span class="badge badge-verified"><i class="fas fa-check"></i> Complete</span>
             {% endif %}
         {% else %}
@@ -73,6 +75,11 @@
             <a class="btn btn-outline" style="padding:8px 14px;font-size:12px" href="{{ url_for('main.order_detail', order_id=order.id) }}">
                 <i class="fas fa-truck-fast"></i> Track order
             </a>
+            {% if order.status == 'shipped' %}
+            <a class="btn btn-success" style="padding:8px 14px;font-size:12px" href="{{ url_for('main.order_detail', order_id=order.id) }}">
+                <i class="fas fa-box-open"></i> Enter delivery code
+            </a>
+            {% endif %}
             {% if order.status == 'delivered' and not order.confirmed_at %}
             <form method="post" action="{{ url_for('main.order_confirm', order_id=order.id) }}">
                 {{ csrf_field() }}

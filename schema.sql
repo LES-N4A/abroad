@@ -50,6 +50,9 @@ CREATE TABLE orders (
     ship_email TEXT,
     ship_address TEXT,
     ship_saved_at TEXT,
+    code_issued_at TEXT,
+    code_expires_at TEXT,
+    code_attempts INTEGER NOT NULL DEFAULT 0,
     wallet_posted INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now', 'localtime'))

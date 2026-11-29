@@ -7,7 +7,7 @@ from app import create_app
 from db import execute, query
 from escrow import can_transition, transition
 from matching import eligible_trips, score_trip
-from otp import code_display, ensure_delivery_code, issue
+from otp import code_display, ensure_delivery_code, issue, order_code
 from refunds import expire_overdue_carts
 from services import wallet_balance
 
@@ -596,10 +596,27 @@ def test_local_order_lifecycle_cancel_confirm_and_review_gate(app, client):
     }).status_code == 302
 
     sign_in(client, "seller")
-    for _ in range(2):
-        assert client.post(f"/orders/{order['id']}/advance").status_code == 302
+    assert client.post(f"/orders/{order['id']}/advance").status_code == 302
+    with app.app_context():
+        assert query("SELECT status FROM orders WHERE id = ?", (order["id"],), one=True)["status"] == "shipped"
+        code = order_code(query("SELECT * FROM orders WHERE id = ?", (order["id"],), one=True))
+    assert code
+
+    # Only the buyer marks it delivered, and only with the code.
+    client.post(f"/orders/{order['id']}/advance")
+    with app.app_context():
+        assert query("SELECT status FROM orders WHERE id = ?", (order["id"],), one=True)["status"] == "shipped"
+
+    sign_in(client, "buyer")
+    page = client.get(f"/orders/{order['id']}").data
+    assert code.encode() in page
+    client.post(f"/orders/{order['id']}/delivered", data={"code": "000-000"})
+    with app.app_context():
+        assert query("SELECT status FROM orders WHERE id = ?", (order["id"],), one=True)["status"] == "shipped"
+    assert client.post(f"/orders/{order['id']}/delivered", data={"code": code}).status_code == 302
     with app.app_context():
         assert query("SELECT status FROM orders WHERE id = ?", (order["id"],), one=True)["status"] == "delivered"
+        assert query("SELECT wallet_posted FROM orders WHERE id = ?", (order["id"],), one=True)["wallet_posted"] == 1
 
     sign_in(client, "buyer")
     assert client.post(f"/orders/{order['id']}/confirm").status_code == 302

@@ -60,6 +60,9 @@ SCHEMA_COLUMNS = {
         ("ship_email", "TEXT"),
         ("ship_address", "TEXT"),
         ("ship_saved_at", "TEXT"),
+        ("code_issued_at", "TEXT"),
+        ("code_expires_at", "TEXT"),
+        ("code_attempts", "INTEGER NOT NULL DEFAULT 0"),
     ],
     "cart_items": [
         ("variant", "TEXT"),

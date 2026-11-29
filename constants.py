@@ -74,10 +74,11 @@ SELLER_ROLES = ("seller", "pro")
 STAFF_ROLE = "staff"
 CATEGORIES = ["Fashion", "Accessories", "Electronics", "Home", "Beauty", "Shoes"]
 
+# The seller moves an order up to "shipped"; only the buyer can mark it
+# delivered, with the delivery code, once the parcel is in their hands.
 ORDER_FLOW = {
     "new": "processing",
     "processing": "shipped",
-    "shipped": "delivered",
 }
 
 CART_STEPS = ["Ordered", "Purchased", "In transit", "Arrived", "Delivered"]

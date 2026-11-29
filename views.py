@@ -18,7 +18,9 @@ from db import execute, get_db, query, transaction
 from escrow import can_transition, transition
 from matching import eligible_trips
 from money import format_dt, from_millimes, to_millimes
-from otp import code_display, ensure_delivery_code, issue as issue_code, verify as verify_code
+from otp import (code_display, ensure_delivery_code, ensure_order_code,
+                 issue as issue_code, issue_order, order_code,
+                 verify as verify_code, verify_order)
 from refunds import expire_overdue_carts
 from services import (cart_items, cart_totals, notify, record_wallet,
                       seller_ids_for_cart, wallet_balance)
@@ -1179,6 +1181,10 @@ def order_detail(order_id):
         abort(404)
     if g.user["id"] not in (order["buyer_id"], order["seller_id"]) and not g.user["is_admin"]:
         abort(403)
+    delivery_code = None
+    if g.user["id"] == order["buyer_id"] and order["status"] in ("shipped", "delivered"):
+        order = ensure_order_code(order)
+        delivery_code = order_code(order)
     review = query(
         "SELECT * FROM product_reviews WHERE product_id = ? AND buyer_id = ?",
         (order["product_id"], order["buyer_id"]), one=True,
@@ -1189,6 +1195,7 @@ def order_detail(order_id):
         steps=ORDER_STEPS,
         step=ORDER_STEP_INDEX.get(order["status"], 1),
         review=review,
+        delivery_code=delivery_code,
         is_buyer=g.user["id"] == order["buyer_id"],
     )
 
@@ -1463,6 +1470,51 @@ def orders():
     return render_template("orders.html", orders=rows, seller_view=False, active_status=None)
 
 
+@main_bp.post("/orders/<int:order_id>/delivered")
+@roles_required("buyer")
+def order_delivered(order_id):
+    """The buyer marks the parcel delivered by entering its code."""
+    order = query("SELECT * FROM orders WHERE id = ? AND buyer_id = ?",
+                  (order_id, g.user["id"]), one=True)
+    if not order:
+        abort(404)
+    if order["status"] != "shipped":
+        flash("You can mark this order delivered once the seller has shipped it.", "error")
+        return redirect(url_for("main.order_detail", order_id=order_id))
+
+    ok, reason = verify_order(order, request.form.get("code") or "")
+    if not ok:
+        messages = {
+            "invalid": "That delivery code is not correct. Check the code and try again.",
+            "expired": "That code expired. Reload the page to get a fresh one.",
+            "locked": "Too many attempts. Contact support to unlock this order.",
+        }
+        flash(messages.get(reason, "Enter your delivery code."), "error")
+        return redirect(url_for("main.order_detail", order_id=order_id))
+
+    stamp = datetime.now().strftime(STAMP)
+    execute("UPDATE orders SET status = 'delivered', updated_at = ? WHERE id = ? AND status = 'shipped'",
+            (stamp, order_id))
+    if not order["wallet_posted"]:
+        record_wallet(
+            order["seller_id"],
+            order["total"],
+            "sale",
+            f"Order #{order_id} delivered",
+            f"order-sale-{order_id}",
+        )
+        execute("UPDATE orders SET wallet_posted = 1 WHERE id = ?", (order_id,))
+    audit("order.delivered", "orders", order_id, "buyer confirmed delivery with the code")
+    notify(
+        order["seller_id"],
+        f"Order #{order_id} delivered",
+        f"{g.user['name']} confirmed the delivery. Your sale is in your wallet.",
+        url_for("main.order_detail", order_id=order_id),
+    )
+    flash("Delivery confirmed. The seller has been paid — you can review the product now.", "success")
+    return redirect(url_for("main.order_detail", order_id=order_id))
+
+
 @main_bp.post("/orders/<int:order_id>/advance")
 @roles_required(*SELLER_ROLES)
 def order_advance(order_id):
@@ -1472,6 +1524,10 @@ def order_advance(order_id):
     )
     if not order:
         abort(404)
+    if order["status"] == "shipped":
+        flash("This parcel is with the buyer now — they mark it delivered with their delivery code.", "info")
+        return redirect(url_for("main.order_detail", order_id=order_id))
+
     target = ORDER_FLOW.get(order["status"])
     if not target:
         flash("That order is already complete.", "info")
@@ -1484,22 +1540,22 @@ def order_advance(order_id):
     execute("UPDATE orders SET status = ?, updated_at = ? WHERE id = ?",
             (target, datetime.now().strftime(STAMP), order_id))
 
-    if target == "delivered" and not order["wallet_posted"]:
-        record_wallet(
-            g.user["id"],
-            order["total"],
-            "sale",
-            f"Order #{order_id} delivered",
-            f"order-sale-{order_id}",
+    if target == "shipped":
+        # The buyer's code exists from the moment the parcel is on its way.
+        issue_order(order_id)
+        notify(
+            order["buyer_id"],
+            f"Order #{order_id} shipped — your delivery code is ready",
+            "Enter it on the order page once the parcel reaches you to mark the delivery and pay the seller.",
+            url_for("main.order_detail", order_id=order_id),
         )
-        execute("UPDATE orders SET wallet_posted = 1 WHERE id = ?", (order_id,))
-
-    notify(
-        order["buyer_id"],
-        f"Order #{order_id} is {target}",
-        "Track the latest status from your orders page.",
-        url_for("main.orders"),
-    )
+    else:
+        notify(
+            order["buyer_id"],
+            f"Order #{order_id} is {target}",
+            "Track the latest status from your orders page.",
+            url_for("main.orders"),
+        )
     flash(f"Order #{order_id} moved to {target}.", "success")
     return redirect(request.referrer or url_for("main.orders"))
 
