@@ -1,198 +1,124 @@
-# Abroad — Flask + SQLite marketplace
+# Abroad
 
-Abroad is a working classroom marketplace for cross-border shopping in Tunisia. Buyers request products, travelers carry them, and money is held in escrow until the buyer confirms delivery with a code. Sellers also run a local catalogue where buyers order directly, without escrow or a traveler.
+Abroad is a Flask marketplace prototype for cross-border shopping in Tunisia. Buyers can shop local listings or ask a traveler to bring an item from another store. The app includes buyer, seller, traveler, pro-seller, and administrator areas, with order tracking, an internal wallet ledger, escrow workflows, and admin review tools.
 
-The original design and logo are preserved. Everything is rendered by Flask from the templates in `templates/`.
+This is a coursework/demo project. The default payment mode is simulated; it does not charge a bank card or e-DINAR account.
 
-## Quick start (Windows, from the download)
+## Try the demo
 
-1. Download `abroad-v1.0.0.zip` from the release and use **Extract All** — the launcher cannot run from inside the zip.
-2. Double-click `start-abroad.cmd` (or `abroad.cmd`, which does the same).
+The project seeds five core accounts in a new database. Each uses the password `demo1234`. You can also use the demo sign-in buttons on the login page.
 
-The first run sets everything up on its own: it finds Python 3.10+, creates `.venv`, installs `requirements.txt`, downloads `cloudflared.exe` into `instance/`, starts the site on <http://127.0.0.1:5000>, opens it in the browser, and prints the public Cloudflare link for the phone app (also copied to the clipboard). It needs an internet connection once, for the packages and for cloudflared. Later runs skip the setup and start in about a second. If Python is missing, the launcher opens the python.org download page — install it, then run the file again. Without cloudflared the site still works on the computer, but the phone cannot reach it.
+| Role | Email | Try these features |
+| --- | --- | --- |
+| Buyer | `sarra@abroad.tn` | Browse products, create a store request, check out, track orders, and review delivered products |
+| Seller | `store@abroad.tn` | Create listings, manage stock, process orders, and review seller tools |
+| Traveler | `ahmed@abroad.tn` | Add a trip, upload flight proof, accept a request, and manage delivery |
+| Pro seller | `pro@abroad.tn` | Try bulk upload, analytics, team tools, promotions, and API access |
+| Administrator | `admin@abroad.tn` | Review accounts, flight proof, receipts, refunds, payouts, disputes, and support |
 
-Press Enter to close the window; the site keeps running. `stop-abroad.cmd` stops the site and the tunnel.
+Newly registered accounts require administrator approval. A new database contains the core accounts only; products, trips, orders, and other activity are created through the app.
 
-## Quick start (development)
+## Run locally
 
-Requires Python 3.10+.
+Requirements: Python 3.10 or newer for the development app. Use Python 3.11 or newer when installing all production integrations.
 
-```bash
-# from the project root
-python -m venv .venv
-
-# Windows (Git Bash / PowerShell)
-.venv/Scripts/python.exe -m pip install -r requirements.txt
-.venv/Scripts/python.exe app.py
-
-# macOS / Linux
-source .venv/bin/activate
-pip install -r requirements.txt
-python app.py
+```powershell
+py -3.10 -m venv .venv
+.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe app.py
 ```
 
-Open <http://127.0.0.1:5000>. On Windows, `start-abroad.cmd` (or `abroad.cmd`) does the same thing, writes to `instance\flask.log`, and can open a Cloudflare quick tunnel so the site can be shown from another device.
+Open <http://127.0.0.1:5000>. On Windows, `start-abroad.cmd` (also available as `abroad.cmd`) sets up the environment and starts the development app. The first run needs internet access to install packages and download Cloudflare Tunnel. The tunnel is optional; use `tunnel-abroad.cmd` only when you need to open the local app from another device. A tunnel link is public while active. Stop it with `stop-abroad.cmd`.
 
-### Sharing the site with friends
+The SQLite database and uploaded files live under `instance/`. To reset a local demo, stop the server and remove `instance/abroad.sqlite`; the next start creates a fresh database and seeds the five accounts. Back up the database before deleting it if it contains work you want to keep.
 
-`tunnel-abroad.cmd` (Windows) opens a public `https://...trycloudflare.com` link to the running app, copies it to the clipboard and checks that it answers. If nothing is listening yet it starts `app.py` on port 5000 first; `tunnel-abroad.cmd 5001` tunnels the production app instead. The address is different on every start and is public — anyone with the link can open the site — so close it with `stop-abroad.cmd` when you are done.
+## Main workflows
 
-The first start creates `instance/abroad.sqlite` and seeds the five core accounts only. No products, orders, carts, trips, messages or wallet activity are created automatically.
+### Local product orders
 
-To reset the database, stop the server, delete `instance/abroad.sqlite`, and start it again. The database and uploads are ignored by Git.
+1. A buyer selects a local listing and checks out.
+2. The payment is recorded as held in Abroad's ledger, and the seller has three days to accept.
+3. If the seller does not accept in time, the order is cancelled, stock is restored, and demo payments are returned to the buyer's demo balance. A real Konnect refund is queued for administrator processing; it is not shown as returned until confirmed.
+4. The seller processes and ships the order. The buyer confirms delivery with the delivery code. Reviews are available for delivered purchases.
 
-## Phone app
+### Traveler-assisted requests
 
-`abroad-mobile-1.0.0.apk` in the project root is the Android client: a small native app that opens the running site full-screen, with the Abroad logo as its icon. The Flask server keeps running on the computer; on first launch the app asks for the public tunnel link and remembers it. Copy the APK to the phone and open it, allowing installs from that source. The sources are in `android/`, and `android/README.md` explains how to rebuild it.
+1. A buyer posts a product request and a traveler accepts it.
+2. The buyer checks out to fund the request's escrow record.
+3. The traveler uploads the purchase receipt, which an administrator reviews.
+4. The traveler marks the parcel delivered. The buyer inspects it and releases the escrow using the delivery code.
 
-## Running the production entrypoint
+Overdue purchase receipts can trigger an automatic demo refund. The refund worker runs inside the Flask process. A deployment with multiple workers should run the sweeper in only one process.
 
-`app_production.py` is the production factory: it reads its settings from `.env`, refuses to boot without `SECRET_KEY`, and serves the same app with production security settings and structured logging.
+## Payments and escrow limits
 
-```bash
-.venv/Scripts/python.exe -m pip install -r requirements-production.txt
-# create .env with at least SECRET_KEY=...
-start-production.cmd
+- **Demo mode** is the default. Card and e-DINAR checkout simulate success and collect no card or bank details. Wallet top-ups are also demo-only.
+- **Konnect mode** can start hosted checkout when valid merchant credentials and a public HTTPS callback URL are configured. Use sandbox credentials for development.
+- A successful provider checkout is recorded in Abroad's own ledger. That ledger is application bookkeeping; it is not a separate safeguarded bank escrow account.
+- Konnect refunds and seller/traveler payouts are not automatically sent by this app. Real refunds require an administrator to process the refund with the provider and then record the result in Abroad. Do not use this prototype to handle real customer funds.
+- Flight and purchase receipts are reviewed by an administrator. Uploads are stored on the server's local disk by default.
+
+### Configure Konnect sandbox (optional)
+
+Install the production dependencies, create a local `.env`, and configure the sandbox merchant values. Do not commit `.env` or put secrets in source control.
+
+```dotenv
+SECRET_KEY=replace-with-a-long-random-secret
+PAYMENT_MODE=konnect
+KONNECT_ENV=sandbox
+KONNECT_API_KEY=your-sandbox-api-key
+KONNECT_RECEIVER_WALLET_ID=your-sandbox-wallet-id
+PAYMENT_PUBLIC_URL=https://your-public-https-host
 ```
 
-`start-production.cmd` starts `app_production.py` on **port 5001**, using `FLASK_RUN_HOST` / `FLASK_RUN_PORT` from `.env`, waits for the port to accept connections, and logs to `instance\production.log`.
+Then start `start-production.cmd`. The app uses Konnect's hosted checkout and verifies payment status server-side. Production payments require provider onboarding and production credentials. Never use real credentials in a classroom demo.
 
-- App: <http://127.0.0.1:5001>
-- Health: <http://127.0.0.1:5001/health>
+## Production entrypoint
 
-The optional SendGrid, Stripe and Twilio integrations stay disabled (`ENABLE_EMAIL_NOTIFICATIONS=0`, etc.); no provider credentials are required to boot locally. Redis and Celery checks are gated behind `ENABLE_REDIS=0`, so `/health/ready` works without either service.
+`app_production.py` loads `.env` and enables the production configuration, security headers, rate limiting, health endpoints, structured logs, and optional Sentry reporting. Install its optional integrations with:
 
-
-## Demo accounts
-
-All core accounts use the password **`demo1234`**. The coloured buttons on the login page sign in instantly.
-
-| Role | Email | What to try |
-|---|---|---|
-| Buyer | `sarra@abroad.tn` | Browse the shop, create a custom store request, pay escrow, order from the local market, review a delivered order |
-| Seller | `store@abroad.tn` | Add products, source a custom item, advance orders, request a payout |
-| Traveler | `ahmed@abroad.tn` | Add a trip with a flight receipt, accept a request, upload a receipt, withdraw earnings |
-| Pro seller | `pro@abroad.tn` | Revenue chart, bulk upload, team, promotions, API |
-| Administrator | `admin@abroad.tn` | Approve accounts, verify flights and receipts, decide payouts, monitor every request |
-
-New registrations stay **pending** until the administrator approves them.
-
-## Money
-
-Every amount is stored as an **integer number of millimes** (1 DT = 1000 millimes). `money.py` converts dinars input to millimes (`to_millimes`), formats millimes for display (`format_dt`), and the `money` / `dinars` Jinja filters render them in templates. `db.migrate_to_millimes()` upgraded the original floating-point columns in place without changing row ids.
-
-Wallets are a ledger of `wallet_transactions` rows, and the balance is their sum:
-
-- **Top-ups** — `/wallet/top-up` credits the wallet immediately as a demo payment (no gateway). A single top-up is capped at 5 000 DT.
-- **Escrow** — paying a request debits the buyer, and releasing the delivery credits the traveler's fee.
-- **Payouts** — sellers and travelers request a withdrawal from `/wallet/payout`. The amount is debited from the wallet immediately and held as a `payout_requests` row until an administrator pays or rejects it from `/admin/payouts`; a rejection returns the money to the wallet. Every step is recorded in the audit log and the notification inbox.
-
-## Orders
-
-Local catalogue orders have their own lifecycle, separate from escrow:
-
-1. A buyer orders from a product page (stock is reserved immediately).
-2. The seller advances the order through **Placed → Processing → Shipped → Delivered**.
-3. The buyer can cancel while the order is still `new` or `processing`, which puts the stock back.
-4. After delivery the buyer confirms receipt, and only then can they leave a product review. Reviews on delivered orders carry a **Verified purchase** badge.
-
-`/orders` lists the signed-in user's orders and `/orders/<id>` shows the full timeline.
-
-## What is implemented
-
-- Session authentication, admin approval for new accounts, password hashing and role-based access.
-- Buyer marketplace with shop search, category filters and seller-uploaded local listings.
-- Verified traveler directory; only trips with an admin-checked flight receipt are visible.
-- Custom requests to Shein, Amazon or any online store using a pasted cart link.
-- Traveler matching by destination, date, available weight and fee, with a 0–100 score.
-- Escrow payment after traveler acceptance, receipt upload with fraud checks, admin verification, and automatic buyer refunds for late receipts.
-- Local order flow with stock handling, cancellation, delivery confirmation and gated reviews.
-- Wallet ledger, demo top-ups, payout requests and the admin payout queue.
-- Admin interface for accounts, trips, purchase receipts, requests, orders, payouts, disputes and support.
-- Escrow state machine with audit events, HMAC delivery codes, expiry, attempt limits and wallet payouts.
-- Seller catalogue CRUD, stock, featured products, CSV bulk upload, analytics, promotions and reviews.
-- Persistent messaging, notification inbox, disputes, support tickets, team management.
-- Hashed API tokens and a real `/api/v1/products` endpoint.
-- CSRF protection on every POST.
-- Health endpoints (`/health`, `/health/ready`, `/health/live`).
-
-## Project structure
-
+```powershell
+.venv\Scripts\python.exe -m pip install -r requirements-production.txt
 ```
-app.py               development factory, filters, CSRF, error pages, legacy redirects
-app_production.py    production factory (app_production.py entrypoint, port 5001)
-wsgi.py              gunicorn entrypoint: gunicorn wsgi:app
-config.py            Config / Development / Production / Testing settings
-auth.py              login, registration + OTP, demo sign-in, logout
-views.py             all marketplace routes (orders, escrow, wallet, payouts, admin)
-db.py                sqlite3 connection, schema init, millime migration, helpers
-schema.sql           tables, constraints and indexes
-seed.py              clean core accounts
-money.py             millime conversion and formatting helpers
-services/            core helpers (cart totals, wallet balance, notifications)
-escrow.py            escrow state machine and payouts
-matching.py          traveler/trip scoring
-otp.py               HMAC delivery codes
-refunds.py           overdue receipt refund sweeper
-health.py            health and readiness endpoints
-security.py          password hashing and CSRF
-rate_limiting.py     request throttling
-webhooks.py          payment webhook handling
-constants.py         roles, navigation, order/cart workflow
-templates/           Jinja pages and partials
-assets/              shared CSS, JS, logo and favicon (Flask static folder)
-tests/               pytest suite
-docs/                production notes, deployment guide and roadmap
-start-abroad.cmd     dev launcher (port 5000) + optional Cloudflare tunnel
-abroad.cmd           shortcut with the same behaviour as start-abroad.cmd
-start-production.cmd production launcher (port 5001) with its own log
-tunnel-abroad.cmd    public Cloudflare link only (starts the app if needed)
-stop-abroad.cmd      stops Flask and the tunnel
-```
+
+On Windows, `start-production.cmd` runs the Flask production entrypoint on port 5001 by default and writes logs to `instance/production.log`. For a Linux VPS deployment, the repository includes a Gunicorn WSGI entrypoint (`wsgi:app`) and deployment notes under `deploy/` and `docs/`.
+
+Health endpoints are `/health`, `/health/ready`, and `/health/live`.
 
 ## Tests
 
-```bash
-.venv/Scripts/python.exe -m pytest -q
+```powershell
+.venv\Scripts\python.exe -m pytest -q
 ```
 
-The suite creates temporary databases, so it never touches `instance/abroad.sqlite`. Its 23 tests cover the clean seed, role isolation, registration/OTP, admin account approval, flight-receipt verification, local listings, shop requests, traveler matching, custom sourcing, escrow payment, receipt verification and fraud flags, delivery release, automatic late-receipt refunds, order progression, the local order lifecycle and review gate, review ownership, bulk upload, API tokens, CSRF, admin auditing, millime storage, and top-up/payout approval.
+The test suite uses temporary databases rather than the local showcase database.
 
-## API example
+## API
 
-1. Sign in as a seller or pro seller.
-2. Open **Account menu → API access**, generate a key and copy it.
-3. Call the endpoint:
+Seller and pro-seller accounts can create a bearer token from **Account menu -> API access**. The key is displayed only once and stored as a hash.
 
 ```bash
-curl -H "Authorization: Bearer abr_..." http://127.0.0.1:5000/api/v1/products
+curl -H "Authorization: Bearer abr_your_token" \
+  http://127.0.0.1:5000/api/v1/products
 ```
 
-The response contains only that seller’s products. Keys are stored as SHA-256 hashes and shown only once.
+The endpoint returns the authenticated seller's products. Requests without a valid token are rejected.
 
-## Configuration
+## Project map
 
-Development reads `app.py`, which uses environment variables with sensible defaults. The production entrypoint loads `.env`.
+| Path | Purpose |
+| --- | --- |
+| `app.py` | Development app and routes |
+| `app_production.py` | Production-configured app factory |
+| `payments.py`, `services/konnect.py` | Checkout, payment verification, and Konnect client |
+| `views.py`, `auth.py` | Marketplace pages, account flows, and role checks |
+| `db.py`, `schema.sql`, `seed.py` | SQLite setup, schema, migrations, and core demo accounts |
+| `escrow.py`, `refunds.py`, `otp.py` | Escrow workflow, deadline refunds, and delivery codes |
+| `templates/`, `assets/` | Flask-rendered pages and shared frontend assets |
+| `requirements*.txt` | Development and optional production dependencies |
+| `docs/`, `deploy/` | Setup, deployment, and production notes |
+| `android/` | Android wrapper source and rebuild instructions |
 
-| Variable | Purpose |
-|---|---|
-| `SECRET_KEY` | Flask session/CSRF signing key. Required by `app_production.py`. |
-| `FLASK_ENV` | `development` (default) or `production`. |
-| `FLASK_RUN_HOST` / `FLASK_RUN_PORT` | Address used by `app_production.py` and `start-production.cmd` (default `127.0.0.1:5001`). |
-| `DATABASE_PATH` | SQLite file (default `instance/abroad.sqlite`). |
-| `UPLOAD_FOLDER` | Upload directory (default `instance/uploads`). |
-| `ENABLE_REDIS` | Set to `1` only when Redis is running; otherwise `/health/ready` skips Redis and Celery. |
-| `ENABLE_EMAIL_NOTIFICATIONS` / `ENABLE_SMS_NOTIFICATIONS` | Optional provider integrations, off by default. |
-| `START_REFUND_SWEEPER` | Enables the background overdue-receipt sweeper in the dev entrypoint. |
+## Security and demo data
 
-Administrator access is stored on the user record (`users.is_admin`) rather than a new database role value, so existing accounts and data remain compatible. The owner account cannot be suspended from the admin screen.
-
-Uploads go to `instance/uploads/` and are served from `/uploads/<filename>`.
-
-## Documentation
-
-The `docs/` folder holds the longer production notes: `QUICKSTART.md`, `DEPLOYMENT.md`, `PRODUCTION_ROADMAP.md` and `README-PRODUCTION.md`. `PROPOSAL.md` in the project root is the one-page coursework proposal.
-
-## Known limitations
-
-This is a teaching project, not a production marketplace: escrow and wallet top-ups are an internal ledger rather than a payment-provider integration, the email OTP is displayed on the page, flight and purchase receipts are checked manually by the administrator, and uploaded files are stored on the local disk. No real email, SMS, courier or card payment is sent. Payouts are recorded for the administrator to settle outside the app. The Windows launchers run the Werkzeug development server; `deploy/` sets up the same app under gunicorn behind Caddy on a VPS.
+The seeded accounts use the shared demonstration password `demo1234`; replace or disable them before any public deployment. Use a unique `SECRET_KEY`, keep `.env` private, serve production traffic over HTTPS, and restrict access to uploaded files and the SQLite database. Abroad is intended for demonstration and coursework, not real financial transactions.
