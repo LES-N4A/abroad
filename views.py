@@ -654,7 +654,7 @@ def product_detail(product_id):
         """SELECT id FROM orders
            WHERE buyer_id = ? AND product_id = ? AND status = 'delivered'
            ORDER BY id DESC LIMIT 1""",
-        (product_id, g.user["id"]), one=True,
+        (g.user["id"], product_id), one=True,
     )
     return render_template(
         "product_detail.html",

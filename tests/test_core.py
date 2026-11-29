@@ -630,6 +630,38 @@ def test_local_order_lifecycle_cancel_confirm_and_review_gate(app, client):
     assert review["order_id"] == order["id"]
 
 
+def test_review_unlocks_for_the_buyer_who_received_the_order(app, client):
+    # Product ids differ from the demo buyer's id, which is what exposed a
+    # swapped query that kept reviews locked after delivery.
+    add_product(app, name="Filler one")
+    add_product(app, name="Filler two")
+    product_id = add_product(app, name="Reviewed product", listing_type="local")
+    ids = account_ids(app)
+    assert product_id != ids["buyer"]
+    with app.app_context():
+        execute(
+            """INSERT INTO orders (buyer_id, seller_id, product_id, quantity, total,
+                                   status, confirmed_at, created_at, updated_at)
+               VALUES (?, ?, ?, 1, 100, 'delivered', ?, ?, ?)""",
+            (ids["buyer"], ids["seller"], product_id,
+             datetime.now().strftime(STAMP), datetime.now().strftime(STAMP),
+             datetime.now().strftime(STAMP)),
+        )
+
+    sign_in(client, "buyer")
+    page = client.get(f"/product/{product_id}?tab=reviews").data
+    assert b"Reviews open once" not in page
+    assert b'name="rating"' in page
+
+    assert client.post(f"/product/{product_id}/review",
+                       data={"rating": "4", "comment": "Arrived in good shape"}).status_code == 302
+    with app.app_context():
+        review = query("SELECT * FROM product_reviews WHERE product_id = ?",
+                       (product_id,), one=True)
+        assert review["buyer_id"] == ids["buyer"]
+        assert review["rating"] == 4
+
+
 def test_buyer_never_sees_listing_controls(app, client):
     ids = account_ids(app)
     buyer_owned = add_product(app, seller_id=ids["buyer"], name="Buyer listing", listing_type="local")
