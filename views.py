@@ -1477,6 +1477,10 @@ def order_advance(order_id):
         flash("That order is already complete.", "info")
         return redirect(url_for("main.orders"))
 
+    if target == "shipped" and not order["ship_saved_at"]:
+        flash("The buyer has not saved a delivery address yet. Ask them to add it before you ship.", "error")
+        return redirect(url_for("main.order_detail", order_id=order_id))
+
     execute("UPDATE orders SET status = ?, updated_at = ? WHERE id = ?",
             (target, datetime.now().strftime(STAMP), order_id))
 

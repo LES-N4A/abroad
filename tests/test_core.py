@@ -7,7 +7,7 @@ from app import create_app
 from db import execute, query
 from escrow import can_transition, transition
 from matching import eligible_trips, score_trip
-from otp import code_display
+from otp import code_display, ensure_delivery_code, issue
 from refunds import expire_overdue_carts
 from services import wallet_balance
 
@@ -344,6 +344,23 @@ def test_custom_request_escrow_receipt_verification_and_release(app, client):
         )["n"] == 2
 
 
+def test_renewing_a_delivery_code_keeps_the_same_digits(app):
+    cart_id = add_cart(app, status="delivered", paid=1,
+                       traveler_id=account_ids(app)["traveler"])
+    with app.app_context():
+        issue(cart_id)
+        first = code_display(query("SELECT * FROM carts WHERE id = ?", (cart_id,), one=True))
+        assert first
+
+        execute("UPDATE carts SET code_expires_at = ? WHERE id = ?",
+                ((datetime.now() - timedelta(hours=1)).strftime(STAMP), cart_id))
+        renewed = ensure_delivery_code(
+            query("SELECT * FROM carts WHERE id = ?", (cart_id,), one=True)
+        )
+        assert code_display(renewed) == first
+        assert datetime.strptime(renewed["code_expires_at"], STAMP) > datetime.now()
+
+
 def test_late_receipt_refunds_buyer_automatically_without_a_page_visit(app, client):
     trip_id = add_trip(app)
     traveler_id = account_ids(app)["traveler"]
@@ -561,8 +578,26 @@ def test_local_order_lifecycle_cancel_confirm_and_review_gate(app, client):
                       (product_id,), one=True)
 
     sign_in(client, "seller")
-    for _ in range(3):
-        client.post(f"/orders/{order['id']}/advance")
+    assert client.post(f"/orders/{order['id']}/advance").status_code == 302
+    with app.app_context():
+        assert query("SELECT status FROM orders WHERE id = ?", (order["id"],), one=True)["status"] == "processing"
+
+    # Shipping stays blocked until the buyer has saved an address.
+    assert client.post(f"/orders/{order['id']}/advance").status_code == 302
+    with app.app_context():
+        assert query("SELECT status FROM orders WHERE id = ?", (order["id"],), one=True)["status"] == "processing"
+
+    sign_in(client, "buyer")
+    assert client.post(f"/orders/{order['id']}/shipping", data={
+        "name": "Test Buyer",
+        "phone": "+216 20 000 000",
+        "email": "buyer@example.com",
+        "address": "12 Rue de Test, Tunis 1000",
+    }).status_code == 302
+
+    sign_in(client, "seller")
+    for _ in range(2):
+        assert client.post(f"/orders/{order['id']}/advance").status_code == 302
     with app.app_context():
         assert query("SELECT status FROM orders WHERE id = ?", (order["id"],), one=True)["status"] == "delivered"
 

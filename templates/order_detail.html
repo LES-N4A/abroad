@@ -169,6 +169,9 @@
             <div class="small muted">{{ order.ship_phone }} · {{ order.ship_email }}</div>
             {% else %}
             <p class="small muted">The buyer has not added a delivery address yet.</p>
+            {% if not is_buyer and order.status == 'processing' %}
+            <p class="small muted" style="margin-top:8px">You can mark this order shipped once the address is saved.</p>
+            {% endif %}
             {% endif %}
         </section>
 

@@ -12,15 +12,24 @@ MAX_ATTEMPTS = 5
 STAMP = "%Y-%m-%d %H:%M:%S"
 
 
-def _digits(cart_id, issued_at):
+def _digits(cart_id):
+    """The six digits of a cart's code.
+
+    They depend only on the cart and this app's secret, never on the clock, so
+    renewing an expired code keeps the digits the buyer already has.
+    """
     secret = current_app.config["SECRET_KEY"].encode("utf-8")
-    message = f"{cart_id}:{issued_at}".encode("utf-8")
+    message = f"abroad-delivery-{cart_id}".encode("utf-8")
     digest = hmac.new(secret, message, hashlib.sha256).hexdigest()
     return f"{int(digest[:12], 16) % 1_000_000:06d}"
 
 
 def issue(cart_id):
-    """Create (or refresh) the delivery code for a cart."""
+    """Start (or restart) the delivery code's validity window.
+
+    The digits themselves are derived from the cart, so a code copied at
+    payment keeps working after it is renewed.
+    """
     now = datetime.now()
     expires = now + timedelta(hours=CODE_LIFETIME_HOURS)
     execute(
@@ -35,7 +44,7 @@ def issue(cart_id):
 def code_display(cart):
     if not cart or not cart["code_issued_at"]:
         return None
-    digits = _digits(cart["id"], cart["code_issued_at"])
+    digits = _digits(cart["id"])
     return f"{digits[:3]}-{digits[3:]}"
 
 
@@ -55,7 +64,7 @@ def verify(cart, entered):
         return False, "expired"
 
     cleaned = re.sub(r"\D", "", entered or "")
-    expected = _digits(cart["id"], cart["code_issued_at"])
+    expected = _digits(cart["id"])
     if not hmac.compare_digest(cleaned, expected):
         execute(
             "UPDATE carts SET code_attempts = code_attempts + 1 WHERE id = ?",

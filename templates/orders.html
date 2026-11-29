@@ -55,12 +55,16 @@
         {{ status(order.status) }}
         {% if seller_view %}
             {% if next_status.get(order.status) %}
+            {% if next_status[order.status] == 'shipped' and not order.ship_saved_at %}
+            <span class="badge badge-pending"><i class="fas fa-location-dot"></i> Waiting for the delivery address</span>
+            {% else %}
             <form method="post" action="{{ url_for('main.order_advance', order_id=order.id) }}">
                 {{ csrf_field() }}
                 <button class="btn btn-primary" style="padding:8px 14px;font-size:12px" type="submit">
                     <i class="fas fa-arrow-right"></i> Mark {{ next_status[order.status] }}
                 </button>
             </form>
+            {% endif %}
             {% else %}
             <span class="badge badge-verified"><i class="fas fa-check"></i> Complete</span>
             {% endif %}
