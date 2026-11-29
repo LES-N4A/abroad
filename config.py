@@ -100,12 +100,19 @@ class DevelopmentConfig(Config):
     RATELIMIT_ENABLED = False
 
 
+def _on_loopback():
+    host = os.environ.get("FLASK_RUN_HOST", "").strip().lower()
+    return host in ("127.0.0.1", "localhost", "::1")
+
+
 class ProductionConfig(Config):
     """Production environment configuration."""
 
     DEBUG = False
     TESTING = False
-    SESSION_COOKIE_SECURE = True
+    # A secure cookie is only sent over HTTPS. On a plain http://127.0.0.1 demo
+    # the browser drops it, so every login form looks like an expired session.
+    SESSION_COOKIE_SECURE = Config.SESSION_COOKIE_SECURE and not _on_loopback()
     ALLOW_DEMO_ADMIN = False
 
     # Stricter security in production

@@ -111,8 +111,20 @@ def home_for(user):
     return url_for(ROLE_HOME[user["role"]])
 
 
-def sign_in(user):
+def clear_session_keep_csrf():
+    """Empty the session but keep the CSRF token open pages already carry.
+
+    Wiping the token made every other tab or a page restored with the Back
+    button fail with "Your form session expired" (HTTP 400).
+    """
+    token = session.get("csrf_token")
     session.clear()
+    if token:
+        session["csrf_token"] = token
+
+
+def sign_in(user):
+    clear_session_keep_csrf()
     session["user_id"] = user["id"]
     session.permanent = True
 
@@ -274,6 +286,6 @@ def demo(role):
 
 @auth_bp.post("/logout")
 def logout():
-    session.clear()
+    clear_session_keep_csrf()
     flash("You have been signed out.", "info")
     return redirect(url_for("auth.login"))

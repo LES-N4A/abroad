@@ -30,11 +30,24 @@ if not "!HERE:AppData\Local\Temp=!"=="!HERE!" (
 if not exist "instance" mkdir "instance"
 
 rem --------------------------------------------------------------- Python
+rem Never run a bare "python": on Windows that is often the Microsoft Store
+rem alias, which refuses to start with "This app can't run on your PC".
 set "PY="
+
+rem A .venv copied from another PC starts and dies straight away.
+if exist ".venv\Scripts\python.exe" (
+    ".venv\Scripts\python.exe" -c "import sys" >nul 2>&1
+    if errorlevel 1 (
+        echo The local .venv does not run on this PC. Rebuilding it ...
+        rmdir /s /q ".venv"
+    )
+)
 if exist ".venv\Scripts\python.exe" set "PY=%CD%\.venv\Scripts\python.exe"
+
 if not defined PY for /f "delims=" %%P in ('py -3 -c "import sys;print(sys.executable)" 2^>nul') do if exist "%%P" set "PY=%%P"
-if not defined PY for /f "delims=" %%P in ('python -c "import sys;print(sys.executable)" 2^>nul') do if exist "%%P" set "PY=%%P"
-if not defined PY for /f "delims=" %%P in ('python3 -c "import sys;print(sys.executable)" 2^>nul') do if exist "%%P" set "PY=%%P"
+if not defined PY for %%V in (313 312 311 310) do if not defined PY if exist "%LOCALAPPDATA%\Programs\Python\Python%%V\python.exe" set "PY=%LOCALAPPDATA%\Programs\Python\Python%%V\python.exe"
+if not defined PY for %%V in (313 312 311 310) do if not defined PY if exist "%ProgramFiles%\Python%%V\python.exe" set "PY=%ProgramFiles%\Python%%V\python.exe"
+if not defined PY for /f "delims=" %%P in ('where python 2^>nul ^| "%FINDSTR%" /i /v "WindowsApps"') do if not defined PY set "PY=%%P"
 
 if not defined PY (
     echo Python 3 was not found on this computer, and the site is written in Python.
@@ -120,11 +133,24 @@ if not exist "instance\cloudflared.exe" (
         echo [4/4] Downloading cloudflared to share the site ^(about 55 MB, first run only^) ...
         "%CURL%" -fL --retry 2 --max-time 180 -o "instance\cloudflared.exe" "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe" >nul 2>&1
         if exist "instance\cloudflared.exe" for %%A in ("instance\cloudflared.exe") do if %%~zA LSS 1000000 del "instance\cloudflared.exe"
+        if exist "instance\cloudflared.exe" (
+            "instance\cloudflared.exe" --version >nul 2>&1
+            if errorlevel 1 del "instance\cloudflared.exe" >nul 2>&1
+        )
     )
     echo.
 )
 
 set "TUNNEL=instance\cloudflared.exe"
+rem A truncated or wrong-architecture cloudflared.exe makes Windows refuse to
+rem start it, so test it before it is used.
+if exist "%TUNNEL%" (
+    "%TUNNEL%" --version >nul 2>&1
+    if errorlevel 1 (
+        echo WARNING: instance\cloudflared.exe cannot run on this PC. Removing it.
+        del "%TUNNEL%" >nul 2>&1
+    )
+)
 if not exist "%TUNNEL%" (
     echo [4/4] No cloudflared.exe, so the site only opens on this computer and
     echo       the phone app cannot reach it. To share it, put

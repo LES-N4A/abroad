@@ -18,14 +18,24 @@ echo.
 
 if not exist ".venv\Scripts\python.exe" (
     echo ERROR: .venv\Scripts\python.exe was not found.
-    echo        Run this script from the D:\abroad folder.
+    echo        Run start-abroad.cmd first to create it.
     echo.
     pause
     exit /b 1
 )
 if not exist "instance\cloudflared.exe" (
     echo ERROR: instance\cloudflared.exe was not found.
-    echo        Put cloudflared.exe in the instance folder and try again.
+    echo        Put cloudflared-windows-amd64.exe in the instance folder and try again.
+    echo.
+    pause
+    exit /b 1
+)
+"instance\cloudflared.exe" --version >nul 2>&1
+if errorlevel 1 (
+    echo ERROR: instance\cloudflared.exe cannot run on this PC.
+    echo        Delete it, then download cloudflared-windows-amd64.exe again from
+    echo        https://github.com/cloudflare/cloudflared/releases and put it in
+    echo        the instance folder.
     echo.
     pause
     exit /b 1

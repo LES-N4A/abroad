@@ -71,6 +71,13 @@ def create_app(test_config=None):
             if not valid_csrf():
                 abort(400, description="Your form session expired. Reload the page and try again.")
 
+    @app.after_request
+    def no_stale_forms(response):
+        """Do not let the Back button resubmit a form with an old token."""
+        if response.mimetype == "text/html":
+            response.headers.setdefault("Cache-Control", "no-store")
+        return response
+
     @app.context_processor
     def inject_navigation():
         user = g.get("user")
