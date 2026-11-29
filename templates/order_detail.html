@@ -75,6 +75,41 @@
                 </div>
             </div>
 
+            {% if is_buyer and order.status in ('processing', 'shipped') %}
+            <div class="panel" style="margin-top:18px;padding:18px">
+                <div class="section-header" style="margin-bottom:10px">
+                    <h2 style="font-size:16px;margin:0"><i class="fas fa-location-dot"></i> Delivery address</h2>
+                    {% if order.ship_saved_at %}<span class="badge badge-verified"><i class="fas fa-check"></i> Saved</span>{% endif %}
+                </div>
+                <p class="small muted" style="margin-bottom:12px">
+                    {% if order.status == 'processing' %}Your seller confirmed the order.{% else %}Your order is on the way.{% endif %}
+                    Tell {{ order.seller_store or order.seller_name }} where to ship it.
+                </p>
+                <form method="post" action="{{ url_for('main.order_shipping', order_id=order.id) }}">
+                    {{ csrf_field() }}
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="ship-name">Full name</label>
+                            <input id="ship-name" name="name" class="form-control" value="{{ order.ship_name or current_user.name }}" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="ship-phone">Phone number</label>
+                            <input id="ship-phone" name="phone" class="form-control" value="{{ order.ship_phone or current_user.phone or '' }}" placeholder="+216 12 345 678" required>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="ship-email">Email</label>
+                        <input type="email" id="ship-email" name="email" class="form-control" value="{{ order.ship_email or current_user.email }}" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="ship-address">Delivery address</label>
+                        <textarea id="ship-address" name="address" class="form-control" rows="2" placeholder="Street, building, city, postal code" required>{{ order.ship_address or '' }}</textarea>
+                    </div>
+                    <button class="btn btn-primary" type="submit"><i class="fas fa-truck-fast"></i> {{ 'Update address' if order.ship_saved_at else 'Save delivery address' }}</button>
+                </form>
+            </div>
+            {% endif %}
+
             {% if is_buyer %}
             <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:16px">
                 {% if order.status in ('new', 'processing') %}
@@ -124,6 +159,17 @@
             <div class="section-header" style="margin-bottom:12px"><h2>Buyer</h2></div>
             <strong>{{ order.buyer_name }}</strong>
             <div class="small muted"><i class="fas fa-location-dot"></i> {{ order.buyer_city }}</div>
+        </section>
+
+        <section class="sidebar-box">
+            <div class="section-header" style="margin-bottom:12px"><h2>Ship to</h2></div>
+            {% if order.ship_saved_at %}
+            <strong>{{ order.ship_name }}</strong>
+            <div class="small muted" style="margin-top:4px">{{ order.ship_address }}</div>
+            <div class="small muted">{{ order.ship_phone }} · {{ order.ship_email }}</div>
+            {% else %}
+            <p class="small muted">The buyer has not added a delivery address yet.</p>
+            {% endif %}
         </section>
 
         <section class="sidebar-box">

@@ -136,20 +136,24 @@
                 <button class="btn btn-ghost danger-text" type="submit" style="width:100%"><i class="fas fa-xmark"></i> Cancel request</button>
             </form>
             {% endif %}
-            {% elif cart.status == 'delivered' and cart.code %}
+            {% elif cart.code and cart.status in ('assigned', 'purchased', 'in_transit', 'delivered') %}
             <div class="code-box">
-                <div class="code-label">Release code</div>
+                <div class="code-label">Delivery code</div>
                 <div class="secret-code">{{ cart.code }}</div>
                 <p>Expires 24 hours after issue</p>
                 <button class="copy-code" type="button" data-copy="{{ cart.code }}"><i class="fas fa-copy"></i> Copy code</button>
             </div>
+            {% if cart.status == 'delivered' %}
             <form method="post" action="{{ url_for('main.release_escrow', cart_id=cart.id) }}" style="margin-top:12px">
                 {{ csrf_field() }}
                 <input type="text" name="code" class="form-control" placeholder="Enter code to release" required>
                 <button class="btn btn-success" type="submit" style="width:100%;margin-top:8px"><i class="fas fa-lock-open"></i> Release escrow</button>
             </form>
             {% else %}
-            <p class="small muted">The code unlocks once the traveler marks the parcel delivered.</p>
+            <p class="small muted" style="margin-top:10px">The money stays in escrow until the parcel is marked delivered and you enter this code.</p>
+            {% endif %}
+            {% else %}
+            <p class="small muted">The code is issued as soon as your payment is in escrow.</p>
             {% endif %}
             {% if cart.status in ('purchased', 'in_transit', 'delivered') %}
             <a class="btn btn-outline danger-text" href="{{ url_for('main.disputes') }}" style="width:100%;margin-top:10px"><i class="fas fa-triangle-exclamation"></i> Report an issue</a>

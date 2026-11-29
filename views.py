@@ -317,7 +317,7 @@ def buyer_dashboard():
         args=(g.user["id"],),
     )
     cart = hydrate(cart_rows[0]) if cart_rows else None
-    if cart and cart["status"] == "delivered":
+    if cart and cart["paid"]:
         line_items = cart["line_items"]
         cart = as_dict(ensure_delivery_code(cart))
         cart["line_items"] = line_items
@@ -1193,6 +1193,54 @@ def order_detail(order_id):
     )
 
 
+@main_bp.post("/orders/<int:order_id>/shipping")
+@roles_required("buyer")
+def order_shipping(order_id):
+    """Where the seller ships the parcel, collected after they confirm."""
+    order = query("SELECT * FROM orders WHERE id = ? AND buyer_id = ?",
+                  (order_id, g.user["id"]), one=True)
+    if not order:
+        abort(404)
+    if order["status"] not in ("processing", "shipped"):
+        flash("Add your shipping details once the seller has confirmed the order.", "error")
+        return redirect(url_for("main.order_detail", order_id=order_id))
+
+    name = (request.form.get("name") or "").strip()
+    phone = (request.form.get("phone") or "").strip()
+    email = (request.form.get("email") or "").strip().lower()
+    address = (request.form.get("address") or "").strip()
+
+    problems = []
+    if len(name) < 2:
+        problems.append("your full name")
+    if len(re.sub(r"\D", "", phone)) < 8:
+        problems.append("a phone number")
+    if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email):
+        problems.append("a valid email address")
+    if len(address) < 8:
+        problems.append("a full delivery address")
+    if problems:
+        flash("Please add " + ", ".join(problems) + ".", "error")
+        return redirect(url_for("main.order_detail", order_id=order_id))
+
+    stamp = datetime.now().strftime(STAMP)
+    execute(
+        """UPDATE orders SET ship_name = ?, ship_phone = ?, ship_email = ?,
+                            ship_address = ?, ship_saved_at = ?, updated_at = ?
+           WHERE id = ?""",
+        (name, phone, email, address, stamp, stamp, order_id),
+    )
+    audit("order.shipping", "orders", order_id, f"shipping details saved for {name}")
+    notify(
+        order["seller_id"],
+        f"Shipping details for order #{order_id}",
+        f"{name} asked for the parcel to go to {address} · {phone}.",
+        url_for("main.order_detail", order_id=order_id),
+    )
+    flash("Shipping details saved. The seller can see them now.", "success")
+    return redirect(url_for("main.order_detail", order_id=order_id))
+
+
 @main_bp.post("/orders/<int:order_id>/cancel")
 @roles_required("buyer")
 def order_cancel(order_id):
@@ -1467,7 +1515,7 @@ def escrow():
     carts = []
     for row in rows:
         cart = hydrate(row)
-        if cart["status"] == "delivered":
+        if cart["paid"]:
             line_items = cart["line_items"]
             cart = as_dict(ensure_delivery_code(cart))
             cart["line_items"] = line_items
@@ -1536,6 +1584,9 @@ def pay_escrow(cart_id):
         (cart_id, g.user["id"], current.strftime(STAMP)),
     )
     db.commit()
+    # The buyer's release code is issued as soon as the money is in escrow, so
+    # they hold it before the parcel arrives and can confirm the delivery.
+    issue_code(cart_id)
     notify(
         cart["traveler_id"],
         "Buyer paid into escrow",
@@ -1544,11 +1595,11 @@ def pay_escrow(cart_id):
     )
     notify(
         g.user["id"],
-        "Payment secured in escrow",
-        f"Cart #{cart_id} has 2 days for the receipt to be uploaded.",
+        "Payment secured in escrow — your delivery code is ready",
+        f"Cart #{cart_id} is funded and your release code is on the escrow page. Use it only once the parcel is in your hands.",
         url_for("main.escrow"),
     )
-    flash("Payment secured in escrow. The traveler has 2 days to upload the purchase receipt.", "success")
+    flash("Payment secured in escrow. Your delivery code is ready — share it only after you receive the parcel.", "success")
     return redirect(request.referrer or url_for("main.escrow"))
 
 
@@ -1592,7 +1643,7 @@ def cart_detail(cart_id):
         abort(404)
     cart = hydrate(row)
     require_cart_access(cart)
-    if cart["status"] == "delivered" and g.user["role"] == "buyer":
+    if cart["paid"] and g.user["role"] == "buyer":
         line_items = cart["line_items"]
         cart = as_dict(ensure_delivery_code(cart))
         cart["line_items"] = line_items
@@ -1678,7 +1729,6 @@ def cart_accept(cart_id):
         return redirect(url_for("main.requests_page"))
 
     execute("UPDATE trips SET used_kg = used_kg + ? WHERE id = ?", (weight, trip_id))
-    issue_code(cart_id)
     notify(
         cart["buyer_id"],
         "Traveler accepted — payment required",

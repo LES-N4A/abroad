@@ -66,15 +66,18 @@ def verify(cart, entered):
     return True, "ok"
 
 
-def ensure_delivery_code(cart):
-    """Guarantee that a delivered cart has a code the buyer can use.
+CODE_STATES = ("assigned", "purchased", "in_transit", "delivered")
 
-    The code can be missing (a delivery recorded before a code was issued) or
-    expired (issued more than 24 hours ago).  Either way the buyer's page would
-    show no release form at all and the cart could never be released, so issue
-    a fresh code and return the updated row.
+
+def ensure_delivery_code(cart):
+    """Guarantee that a funded cart has the code its buyer needs.
+
+    The code is issued when escrow is funded.  It can still be missing (an
+    older cart paid before that rule) or expired (issued more than 24 hours
+    ago); either way the buyer's page would show no code and no release form,
+    so issue a fresh one and return the updated cart.
     """
-    if not cart or cart["status"] != "delivered":
+    if not cart or not cart["paid"] or cart["status"] not in CODE_STATES:
         return cart
     if cart["code_issued_at"] and not is_expired(cart):
         return cart

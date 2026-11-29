@@ -55,6 +55,11 @@ SCHEMA_COLUMNS = {
         ("variant", "TEXT"),
         ("confirmed_at", "TEXT"),
         ("cancelled_at", "TEXT"),
+        ("ship_name", "TEXT"),
+        ("ship_phone", "TEXT"),
+        ("ship_email", "TEXT"),
+        ("ship_address", "TEXT"),
+        ("ship_saved_at", "TEXT"),
     ],
     "cart_items": [
         ("variant", "TEXT"),

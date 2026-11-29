@@ -236,14 +236,15 @@
     <aside class="sidebar">
         <section class="sidebar-box">
             <div class="section-header" style="margin-bottom:12px"><h2>Delivery code</h2></div>
-            {% if cart and cart.status == 'delivered' and cart.code %}
-            <p style="font-size:12.5px;color:var(--muted);margin-bottom:4px">Share this <strong>only after</strong> inspecting and receiving your item.</p>
+            {% if cart and cart.paid and cart.code %}
+            <p style="font-size:12.5px;color:var(--muted);margin-bottom:4px">Your money is in escrow and this code releases it. Share it <strong>only after</strong> you receive the item.</p>
             <div class="code-box">
-                <div class="code-label">Secure release code</div>
+                <div class="code-label">Delivery code</div>
                 <div class="secret-code">{{ cart.code }}</div>
                 <p>Expires 24 hours after issue</p>
                 <button class="copy-code" type="button" data-copy="{{ cart.code }}"><i class="fas fa-copy"></i> Copy code</button>
             </div>
+            {% if cart.status == 'delivered' %}
             <form method="post" action="{{ url_for('main.release_escrow', cart_id=cart.id) }}" style="margin-top:12px">
                 {{ csrf_field() }}
                 <div class="form-group">
@@ -252,6 +253,9 @@
                 </div>
                 <button class="btn btn-success" type="submit" style="width:100%"><i class="fas fa-lock-open"></i> Release escrow</button>
             </form>
+            {% else %}
+            <p class="small muted" style="margin-top:10px">Keep this code safe. It is only accepted once the parcel is marked delivered.</p>
+            {% endif %}
             {% elif cart %}
             <div style="text-align:center;padding:12px 0">
                 <div style="width:48px;height:48px;margin:0 auto 12px;display:grid;place-items:center;background:var(--surface-3);color:var(--muted);border-radius:50%">

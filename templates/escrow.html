@@ -115,25 +115,33 @@
                     {% else %}
                     Your parcel is on the way to {{ cart.delivery_city }}.
                     {% endif %}
-                    When they mark it delivered, your release code appears here to confirm you received it.
+                    Your release code is below — keep it until the parcel is in your hands, then enter it to pay them.
                 </div>
             </div>
             {% endif %}
 
-            {% if cart.status == 'delivered' and cart.code %}
+            {% if cart.code and cart.paid and cart.status in ('assigned', 'purchased', 'in_transit', 'delivered') %}
             <div class="tracking-note" style="background:var(--success-soft);border-color:#c9eddd;margin-bottom:12px">
                 <div>
-                    <h4><i class="fas fa-key"></i> Release code: <span style="font-family:Consolas,monospace;letter-spacing:2px">{{ cart.code }}</span></h4>
-                    <p>Share only after inspecting the item. Expires 24 hours after issue.</p>
+                    <h4><i class="fas fa-key"></i> Delivery code: <span style="font-family:Consolas,monospace;letter-spacing:2px">{{ cart.code }}</span></h4>
+                    <p>
+                        {% if cart.status == 'delivered' %}Share only after inspecting the item.{% else %}Keep it safe until the parcel reaches you.{% endif %}
+                        Enter it below to release the money. Expires 24 hours after issue; reload to renew.
+                    </p>
                 </div>
                 <button class="copy-code" type="button" data-copy="{{ cart.code }}" style="width:auto;margin:0;padding:8px 14px"><i class="fas fa-copy"></i> Copy</button>
             </div>
+            {% if cart.status == 'delivered' %}
             <form method="post" action="{{ url_for('main.release_escrow', cart_id=cart.id) }}" class="inline-form" style="gap:8px;flex-wrap:wrap">
                 {{ csrf_field() }}
                 <input type="text" name="code" class="form-control" placeholder="Enter release code" style="max-width:190px" required>
                 <button class="btn btn-success" type="submit"><i class="fas fa-lock-open"></i> Release {{ (cart.total + cart.traveler_fee)|money }}</button>
                 <a class="btn btn-ghost" href="{{ url_for('main.cart_detail', cart_id=cart.id) }}">View timeline</a>
             </form>
+            {% else %}
+            <p class="small muted" style="margin:0 0 10px">The money stays in escrow until the traveler marks the parcel delivered and you enter this code.</p>
+            <a class="btn btn-ghost" href="{{ url_for('main.cart_detail', cart_id=cart.id) }}">View timeline</a>
+            {% endif %}
             {% elif cart.status not in ('assigned',) %}
             <div class="cart-actions">
                 <a class="btn btn-outline" href="{{ url_for('main.cart_detail', cart_id=cart.id) }}"><i class="fas fa-eye"></i> View details</a>
