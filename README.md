@@ -104,20 +104,74 @@ curl -H "Authorization: Bearer abr_your_token" \
 
 The endpoint returns the authenticated seller's products. Requests without a valid token are rejected.
 
-## Project map
+## Python architecture
+
+Abroad is primarily a Python application. Flask receives each HTTP request, selects a route from a blueprint, checks the user's session and role, calls the relevant database or business-logic helpers, and renders a Jinja template. Form submissions use POST routes with CSRF protection. The browser UI is in `templates/` and `assets/`; the marketplace rules, persistence, and integrations are implemented in Python.
+
+The main request path is:
+
+```text
+Browser -> Flask app factory -> blueprint route -> business/helper module
+                                      |                    |
+                                      v                    v
+                                Jinja template <------ SQLite database
+```
+
+### Core Python modules
+
+| File or package | What it does |
+| --- | --- |
+| `app.py` | Builds the development Flask app, loads local defaults, registers authentication, marketplace, and payment blueprints, and starts the local server. |
+| `app_production.py` | Builds the production-configured Flask app, loads `.env`, initializes security and rate limiting, adds logging and health routes, and starts optional monitoring and refund services. |
+| `wsgi.py` | Exposes the production Flask app as `wsgi:app` for a WSGI server such as Gunicorn. |
+| `auth.py` | Implements login, registration, logout, demo sign-in, account approval, and login/role decorators used to protect routes. |
+| `views.py` | Contains the main marketplace blueprint: product listings, buyer requests, traveler trips, orders, escrow actions, wallets, messages, reviews, administration, and the product API. |
+| `payments.py` | Creates and tracks checkout attempts, supports demo and Konnect payment modes, verifies completed payments, and records the resulting order or escrow ledger entries. |
+| `services/konnect.py` | Makes HTTPS requests to Konnect's hosted-checkout API and translates provider/network failures into application errors. |
+| `webhooks.py` | Receives payment-provider callbacks and lets the server verify payment status before updating an order. |
+| `services/payment_service.py` | Holds the optional Stripe payment operations used by the Stripe integration. |
+| `escrow.py` | Defines allowed escrow state transitions and records release/payout actions for traveler-assisted requests. |
+| `refunds.py` | Finds overdue traveler receipts and local orders not accepted within three days; applies demo refunds or queues real-provider refunds for an administrator. |
+| `matching.py` | Scores traveler trips against a request using destination, travel date, available weight, and fee. |
+| `otp.py` | Creates and verifies HMAC-based delivery codes for order and escrow hand-offs. |
+| `money.py` | Converts between Tunisian dinars and integer millimes and formats amounts for Python and Jinja templates. |
+| `db.py` and `schema.sql` | Open SQLite connections, create and migrate tables, and define indexes and database constraints. |
+| `seed.py` | Creates the five core demo accounts in a fresh database and avoids inserting fake marketplace activity. |
+| `security.py` | Provides password hashing, CSRF tokens, and request-token validation. |
+| `config.py` | Reads environment settings for the production app, including database, uploads, payment provider, security, and optional services. |
+| `constants.py` | Centralizes roles, navigation, and order/request states shared across routes and templates. |
+
+### Supporting Python packages
+
+| Package or file | What it does |
+| --- | --- |
+| `services/` | Shared application helpers and optional email, SMS, payment, and file-storage integrations. `services/core.py` contains common data and notification operations. |
+| `middleware/security.py` | Adds production HTTP security headers. |
+| `middleware/logging_config.py` | Configures structured logs and request context for the production app. |
+| `rate_limiting.py` | Configures request rate limits for production routes. |
+| `health.py` | Implements `/health`, `/health/ready`, and `/health/live` checks. |
+| `check_setup.py` | Reports whether expected Python modules and optional integrations are available. |
+| `scripts/backup.py` | Provides a script for backing up the SQLite database. |
+| `tests/test_core.py` | Exercises account roles, marketplace behavior, checkout, escrow, refunds, delivery, reviews, and API access with isolated test databases. |
+
+### How the Python pieces fit together
+
+1. The app factory in `app.py` or `app_production.py` creates the Flask application and registers blueprints.
+2. A route in `auth.py`, `views.py`, or `payments.py` receives the request. Authentication and role decorators reject requests the user is not allowed to make.
+3. The route validates form data and calls database helpers, payment services, or business-logic modules such as `matching.py`, `escrow.py`, and `refunds.py`.
+4. `db.py` executes SQLite queries and migrations. Money is stored as integer millimes to avoid floating-point rounding.
+5. A route returns JSON or renders a Jinja template with the result. Templates do presentation; they do not make database decisions.
+6. Automated tests create temporary databases so test writes do not alter `instance/abroad.sqlite`.
+
+## Repository map
 
 | Path | Purpose |
 | --- | --- |
-| `app.py` | Development app and routes |
-| `app_production.py` | Production-configured app factory |
-| `payments.py`, `services/konnect.py` | Checkout, payment verification, and Konnect client |
-| `views.py`, `auth.py` | Marketplace pages, account flows, and role checks |
-| `db.py`, `schema.sql`, `seed.py` | SQLite setup, schema, migrations, and core demo accounts |
-| `escrow.py`, `refunds.py`, `otp.py` | Escrow workflow, deadline refunds, and delivery codes |
-| `templates/`, `assets/` | Flask-rendered pages and shared frontend assets |
-| `requirements*.txt` | Development and optional production dependencies |
-| `docs/`, `deploy/` | Setup, deployment, and production notes |
-| `android/` | Android wrapper source and rebuild instructions |
+| `templates/` and `assets/` | Jinja pages, CSS, JavaScript, logo, and other browser assets. |
+| `requirements.txt` | Dependencies for running and testing the development app. |
+| `requirements-production.txt` | Optional production, monitoring, payment, storage, and notification dependencies. |
+| `docs/` and `deploy/` | Setup, deployment, production notes, and roadmap. |
+| `android/` | Android wrapper source and rebuild instructions. |
 
 ## Security and demo data
 
