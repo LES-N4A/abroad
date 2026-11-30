@@ -417,6 +417,26 @@ header {
     .mobile-toggle { display: grid; }
 }
 
+/* Keep the seven-link admin nav inside its header row at desktop widths. */
+@media (min-width: 1101px) and (max-width: 1635px) {
+    .admin-layout .header-content { gap: 10px; }
+    .admin-layout .nav-center {
+        position: static;
+        transform: none;
+        flex: 1 1 auto;
+        min-width: 0;
+        justify-content: center;
+        gap: 0;
+    }
+    .admin-layout .nav-link {
+        gap: 6px;
+        padding: 8px 7px;
+        font-size: 12px;
+    }
+    .admin-layout .header-right { gap: 8px; }
+    .admin-layout .user-info-text { display: none; }
+}
+
 @media (max-width: 700px) {
     :root { --header-h: 64px; }
 
